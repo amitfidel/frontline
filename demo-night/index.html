@@ -5,30 +5,37 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="only light">
-<meta name="theme-color" content="#FBF8F2">
-<title>FRONTLINE Demo Night · ערב הצגת המיזמים</title>
-<meta name="description" content="הנכם מוזמנים לערב הצגת המיזמים של FRONTLINE. שלישי, 12.01.2027, 18:30, משרדי Deloitte, מרכז עזריאלי, תל אביב. ערב סגור למוזמנים בלבד.">
+<meta name="theme-color" content="#EFE9DD">
+<title>FRONT STAGE | FRONTLINE</title>
+<meta name="description" content="FRONT STAGE, ערב הצגת המיזמים של FRONTLINE. שלישי, 12.01.2027, 18:30, משרדי Deloitte, מרכז עזריאלי, תל אביב. ערב סגור למוזמנים בלבד.">
 
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="FRONTLINE">
-<meta property="og:title" content="FRONTLINE Demo Night · ערב הצגת המיזמים">
-<meta property="og:description" content="שלישי, 12.01.2027, 18:30. משרדי Deloitte, מרכז עזריאלי, תל אביב. ערב סגור למוזמנים בלבד.">
+<meta property="og:title" content="FRONT STAGE | FRONTLINE">
+<meta property="og:description" content="ערב הצגת המיזמים. שלישי, 12.01.2027, 18:30, משרדי Deloitte, מרכז עזריאלי, תל אביב. ערב סגור למוזמנים בלבד.">
 <meta property="og:url" content="https://amitfidel.github.io/frontline/demo-night/">
 <meta property="og:image" content="https://amitfidel.github.io/frontline/demo-night/og.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="הזמנה לערב הצגת המיזמים של FRONTLINE, שלישי 12.01.2027, מרכז עזריאלי">
+<meta property="og:image:alt" content="FRONT STAGE, ערב הצגת המיזמים של FRONTLINE, שלישי 12.01, 18:30, Deloitte תל אביב">
 <meta property="og:locale" content="he_IL">
 <meta name="twitter:card" content="summary_large_image">
 
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="../assets/icon-512.png">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-<link rel="preload" href="../assets/fonts/karantina-700-hebrew.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/barlow-condensed-900i-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/plex-mono-500-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../assets/fonts/plex-400-hebrew.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../assets/fonts/plex-700-hebrew.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* Fonts: Barlow Condensed Black Italic (display), IBM Plex Mono (labels), IBM Plex Sans Hebrew (text).
+   All self-hosted, all OFL (licences in assets/fonts). */
+@font-face { font-family: "Display"; font-style: italic; font-weight: 900; font-display: swap;
+  src: url(../assets/fonts/barlow-condensed-900i-latin.woff2) format("woff2"); }
+@font-face { font-family: "Mono"; font-weight: 500; font-display: swap;
+  src: url(../assets/fonts/plex-mono-500-latin.woff2) format("woff2"); }
 @font-face { font-family: "IBM Plex Sans Hebrew"; font-weight: 400; font-display: swap;
   src: url(../assets/fonts/plex-400-hebrew.woff2) format("woff2");
   unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
@@ -41,27 +48,30 @@
 @font-face { font-family: "IBM Plex Sans Hebrew"; font-weight: 700; font-display: swap;
   src: url(../assets/fonts/plex-700-latin.woff2) format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: "Karantina"; font-weight: 700; font-display: swap;
-  src: url(../assets/fonts/karantina-700-hebrew.woff2) format("woff2");
-  unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
 
-/* Tokens: the club site's own (styles.css), so the two pages are one brand. */
 :root {
   color-scheme: only light;
-  --paper: #FBF8F2; --sand: #F3ECE1; --ink: #3F2E27; --ink-2: #6B5850;
-  --rust: #8A2724; --rust-deep: #711F1D; --copper: #B74026; --hair: #E6D7C6;
-  --board: #1B1310; --copper-glow: #E8895A; --mute: #C9B8A6;
+  /* colour, sampled from the club's story design */
+  --bg: #EFE9DD;          /* warm cream */
+  --ink: #15100C;         /* near black: text, cards, the pill */
+  --ink-2: #5A4F47;       /* secondary text on cream, 7.4:1 */
+  --orange: #D2602E;      /* the date block, dots, outlines */
+  --orange-btn: #BF5220;  /* buttons: cream text on it 4.1:1, bold 19px */
+  --orange-text: #A9461A; /* small orange text on cream, 4.9:1 */
+  --orange-glow: #F08A5D; /* orange on black: times, icons */
+  --cream: #F4EEDE;       /* text on black and on orange */
+  --muted: #B5AA9F;       /* role lines on black, 8.3:1 */
+  --echo-1: #E9A17E; --echo-2: #F2C6AD;   /* the echo trail on cream */
+  --echo-o1: #E8875A; --echo-o2: #EFA883; /* the echo trail on orange */
+
   --f-body: "IBM Plex Sans Hebrew", "Segoe UI", "Arial Hebrew", system-ui, sans-serif;
-  --f-display: "Karantina", var(--f-body);
-  --t-util: 0.8125rem; --t-sm: 0.9375rem; --t-body: 1.0625rem; --t-h3: 1.1875rem;
-  --t-lead: clamp(1.0625rem, 0.95rem + 0.5vw, 1.25rem);
-  --t-h2: clamp(2.5rem, 2rem + 2.2vw, 3.25rem);
-  --t-display: clamp(2.75rem, 14.8vw, 6.75rem); /* line 2 (5.87 em wide) fits the column at every width */
-  --s-1: 0.25rem; --s-2: 0.5rem; --s-3: 0.75rem; --s-4: 1rem; --s-5: 1.5rem;
-  --s-6: 2rem; --s-7: 3rem; --s-8: 4.5rem;
-  --gutter: clamp(1.25rem, 5vw, 3rem);
-  --col: 54rem;
-  --radius: 0.75rem;
+  --f-display: "Display", "Arial Narrow", Impact, sans-serif;
+  --f-mono: "Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --t-util: 0.75rem; --t-sm: 0.9375rem; --t-body: 1.0625rem; --t-h3: 1.1875rem; --t-h2: 1.3125rem;
+  --s-1: 0.25rem; --s-2: 0.5rem; --s-3: 0.75rem; --s-4: 1rem; --s-5: 1.5rem; --s-6: 2rem; --s-7: 3rem; --s-8: 4rem;
+  --gutter: clamp(1.25rem, 5.5vw, 3rem);
+  --col: 50rem;
+  --r: 1.125rem;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -69,76 +79,103 @@
 html { -webkit-text-size-adjust: 100%; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 body {
-  margin: 0;
-  background: var(--paper) url(watermark.webp) no-repeat left -5.5rem top -3rem / min(30rem, 92vw);
-  color: var(--ink);
-  font: 400 var(--t-body) / 1.6 var(--f-body);
+  margin: 0; color: var(--ink); font: 400 var(--t-body) / 1.6 var(--f-body);
+  background-color: var(--bg);
+  /* paper grain: one SVG noise tile, drawn once and repeated */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .15 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
 }
 h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 a { color: inherit; }
-:focus-visible { outline: 2.5px solid var(--copper); outline-offset: 3px; border-radius: 0.25rem; }
+:focus-visible { outline: 2.5px solid var(--orange); outline-offset: 3px; border-radius: 0.3rem; }
 .wrap { max-inline-size: var(--col); margin-inline: auto; padding-inline: var(--gutter); }
 .ic { inline-size: 1.25rem; block-size: 1.25rem; flex: none; fill: none; stroke: currentColor;
   stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .num { unicode-bidi: isolate; direction: ltr; }
+.mono { font-family: var(--f-mono); font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; }
 .sec { margin-block-start: var(--s-8); scroll-margin-block-start: var(--s-5); }
-.sec-h { font: 700 var(--t-h2) / 1 var(--f-display); margin-block-end: var(--s-5); }
 
-/* ---- header and hero ---------------------------------------------------------- */
-.top { display: flex; align-items: center; gap: var(--s-3); padding-block: var(--s-5) 0; text-decoration: none; inline-size: fit-content; }
-.top img { display: block; block-size: auto; }
-.top .mark { inline-size: 3.25rem; }
-.top .word { inline-size: 8.5rem; }
-.hero { padding-block-start: var(--s-6); }
-h1 { font: 700 var(--t-display) / 0.9 var(--f-display); letter-spacing: 0.005em; }
-h1 span { display: block; }
-h1 .accent { color: var(--copper); }
-.lead { margin-block-start: var(--s-5); font-size: var(--t-lead); line-height: 1.65; max-inline-size: 40rem; }
-.lead strong { color: var(--copper); }
-.lead .quiet { color: var(--ink-2); }
-.facts { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); margin-block-start: var(--s-5);
-  padding-block: var(--s-3); border-block: 1px solid var(--hair); font-weight: 700; font-size: var(--t-sm); }
-.facts li { display: inline-flex; align-items: center; gap: var(--s-2); }
-.facts .ic { color: var(--copper); inline-size: 1.125rem; block-size: 1.125rem; }
+/* ---- top bar ------------------------------------------------------------------- */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4);
+  padding-block: var(--s-5) var(--s-3); border-block-end: 1.5px solid var(--ink); font-size: 0.6875rem; line-height: 1.4; }
+.bar a { display: inline-flex; align-items: center; gap: var(--s-3); text-decoration: none; }
+.bar img { inline-size: 1.625rem; block-size: auto; opacity: 0.85; }
+.bar .co { margin-inline-start: auto; }
+.bar .co b { color: var(--orange-text); font-weight: 500; }
+
+/* ---- the display title: solid word, outlined word, dot, each trailing its echo ----- */
+.display { margin-block-start: var(--s-5); padding-inline-start: 0.2em; text-align: left;
+  font: italic 900 clamp(5rem, 29vw, 10.5rem) / 0.8 var(--f-display); text-transform: uppercase; }
+.display > span { display: block; }
+.solid { color: var(--ink);
+  text-shadow: -0.04em 0 0 var(--echo-1), -0.075em 0 0 var(--bg), -0.11em 0 0 var(--echo-1),
+               -0.145em 0 0 var(--bg), -0.18em 0 0 var(--echo-2); }
+.outline { position: relative; inline-size: fit-content; margin-block-start: 0.05em; isolation: isolate;
+  color: transparent; -webkit-text-stroke: 0.026em var(--orange); }
+.outline::before, .outline::after { content: attr(data-echo); position: absolute; inset-block-start: 0; z-index: -1;
+  -webkit-text-stroke: 0.02em var(--echo-1); }
+.outline::before { left: -0.06em; }
+.outline::after { left: -0.12em; -webkit-text-stroke-color: var(--echo-2); }
+.dot { display: inline-block; inline-size: 0.19em; block-size: 0.19em; margin-inline-start: 0.05em;
+  border-radius: 50%; background: var(--orange); box-shadow: -0.06em 0 0 var(--echo-1); }
+h1 { margin-block-start: var(--s-5); font-size: clamp(1.625rem, 1.1rem + 2.6vw, 2.375rem); font-weight: 700; line-height: 1.2; }
+h1 span { display: block; color: var(--orange-text); }
+.lead { margin-block-start: var(--s-4); color: var(--ink-2); max-inline-size: 38rem; }
+.lead strong { color: var(--ink); }
+
+/* ---- the date block -------------------------------------------------------------- */
+.when-block { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between;
+  gap: var(--s-3); margin-block-start: var(--s-5); padding: var(--s-5) clamp(1rem, 5vw, 2.5rem);
+  border-radius: var(--r); background: var(--orange); color: var(--cream); }
+.when-block::after { content: ""; position: absolute; inline-size: 9rem; block-size: 9rem; inset-block-end: -4.5rem;
+  right: -2.5rem; border: 1px solid rgb(244 238 222 / 0.35); border-radius: 50%; }
+.big-date { padding-inline-start: 0.2em; font: italic 900 clamp(4rem, 20vw, 8rem) / 0.85 var(--f-display);
+  text-shadow: -0.04em 0 0 var(--echo-o1), -0.075em 0 0 var(--orange), -0.11em 0 0 var(--echo-o1),
+               -0.145em 0 0 var(--orange), -0.18em 0 0 var(--echo-o2); }
+.when-lines { text-align: right; font-size: clamp(0.625rem, 0.5rem + 0.75vw, 0.9375rem); line-height: 2.1; letter-spacing: 0.16em; white-space: nowrap; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s-3);
-  min-block-size: 3.375rem; padding-inline: var(--s-4); inline-size: min(100%, 22rem); white-space: nowrap;
-  border: 1.5px solid var(--rust); border-radius: 0.5rem; background: var(--rust); color: var(--paper);
-  font: 700 var(--t-h3) / 1.2 var(--f-body); text-decoration: none;
+  min-block-size: 3.5rem; padding-inline: var(--s-4); inline-size: min(100%, 24rem); white-space: nowrap;
+  border: 0; border-radius: 999px; background: var(--orange-btn); color: var(--cream);
+  font: 700 var(--t-h3) / 1.2 var(--f-body); text-decoration: none; cursor: pointer;
   transition: background-color 160ms var(--ease), transform 120ms var(--ease);
 }
-.btn:hover { background: var(--rust-deep); }
+.btn:hover { background: var(--ink); }
 .btn:active { transform: scale(0.98); }
-.hero .btn { margin-block-start: var(--s-5); }
+.hero-cta { margin-block-start: var(--s-4); }
 
-/* ---- when and where: the dark board, as on the invitation ---------------------- */
-.board { margin-block-start: var(--s-7); background: var(--board); color: var(--sand); padding-block: var(--s-7); }
-.board .wrap { display: grid; gap: var(--s-6); }
-.label { color: var(--copper-glow); font-size: var(--t-sm); font-weight: 700; letter-spacing: 0.12em; }
-.date { margin-block-start: var(--s-2); white-space: nowrap; color: var(--paper); font-size: clamp(1.875rem, 1.4rem + 2vw, 2.5rem); font-weight: 700; line-height: 1.15; }
-.sched { margin-block-start: var(--s-4); display: grid; gap: var(--s-1); font-size: var(--t-h3); }
-.sched time { color: var(--copper-glow); font-weight: 700; margin-inline-end: var(--s-3); }
-address { font-style: normal; font-size: var(--t-h3); line-height: 1.5; text-wrap: balance; }
-address strong { display: block; color: var(--paper); }
+/* ---- section label: Hebrew title, a rule, the mono tag ----------------------------- */
+.lab { display: flex; align-items: center; gap: var(--s-4); margin-block-end: var(--s-5); }
+.lab h2 { font-size: var(--t-h2); font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.lab .rule { flex: 1; block-size: 1.5px; background: var(--ink); }
+.lab .tag { font-size: 0.75rem; white-space: nowrap; }
+
+/* ---- the evening: a black card ----------------------------------------------------- */
+.card { background: var(--ink); color: var(--cream); border-radius: var(--r); padding: var(--s-5); }
+.night { display: grid; gap: var(--s-5); }
+.night .date { font-size: 1.625rem; font-weight: 700; line-height: 1.2; }
+.sched { margin-block-start: var(--s-3); display: grid; gap: var(--s-1); }
+.sched time { display: inline-block; min-inline-size: 3.75rem; color: var(--orange-glow); font-family: var(--f-mono); }
+address { font-style: normal; line-height: 1.5; color: var(--muted); }
+address strong { display: block; color: var(--cream); font-size: var(--t-h3); }
 .go { margin-block-start: var(--s-4); display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
 .ghost {
   display: flex; align-items: center; justify-content: center; gap: var(--s-2);
-  min-block-size: 3rem; padding-inline: var(--s-3); border: 1.5px solid rgb(232 137 90 / 0.55); border-radius: 0.5rem;
-  color: var(--paper); font-weight: 700; font-size: var(--t-sm); text-decoration: none; cursor: pointer;
+  min-block-size: 3rem; padding-inline: var(--s-2); border: 1.5px solid rgb(244 238 222 / 0.28); border-radius: 999px; white-space: nowrap;
+  color: var(--cream); font-weight: 700; font-size: var(--t-sm); text-decoration: none; cursor: pointer;
   transition: background-color 160ms var(--ease), border-color 160ms var(--ease);
 }
-.ghost .ic { color: var(--copper-glow); }
-.ghost:hover { background: rgb(232 137 90 / 0.1); border-color: var(--copper-glow); }
+.ghost .ic { color: var(--orange-glow); }
+.ghost:hover { background: rgb(240 138 93 / 0.12); border-color: var(--orange-glow); }
 .cal { margin-block-start: var(--s-3); }
-.cal summary { list-style: none; }
+.cal summary { list-style: none; justify-content: flex-start; padding-inline: var(--s-4) var(--s-5); }
 .cal summary::-webkit-details-marker { display: none; }
-.cal summary::after { content: ""; inline-size: 0.7rem; block-size: 0.7rem; margin-inline-start: auto;
+.cal summary::after { content: ""; inline-size: 0.7rem; block-size: 0.7rem; margin-inline-start: auto; color: var(--orange-glow);
   background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat,
               linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
-  color: var(--copper-glow); transition: transform 200ms var(--ease); }
-.cal summary { justify-content: flex-start; padding-inline: var(--s-4); }
+  transition: transform 200ms var(--ease); }
 .cal[open] summary::after { transform: rotate(45deg); }
 .cal-menu { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin-block-start: var(--s-3); }
 .cal-menu .ghost { border-style: dashed; }
@@ -147,112 +184,119 @@ address strong { display: block; color: var(--paper); }
   @keyframes drop { from { opacity: 0; transform: translateY(-0.375rem); } }
 }
 
-/* ---- good to know --------------------------------------------------------------- */
-.info { display: grid; gap: var(--s-4); }
-.info li { display: flex; align-items: center; gap: var(--s-3); }
-.info .bub { display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; border-radius: 50%;
-  background: var(--sand); color: var(--copper); flex: none; }
+/* ---- good to know ------------------------------------------------------------------- */
+.info { display: grid; gap: var(--s-3); margin-block-start: var(--s-3); }
+.info li { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4);
+  border-radius: var(--r); border: 1.5px solid rgb(21 16 12 / 0.12); }
+.info .ic { color: var(--orange); inline-size: 1.5rem; block-size: 1.5rem; }
 .info strong { display: block; line-height: 1.35; }
-.info span span { display: block; color: var(--ink-2); font-size: var(--t-sm); }
+.info small { display: block; color: var(--ink-2); font-size: var(--t-sm); }
 
-/* ---- judges ------------------------------------------------------------------- */
-.judges { background: var(--sand); border-radius: var(--radius); padding-inline: var(--s-5); }
-.judges li { padding-block: var(--s-4); }
-.judges li + li { border-block-start: 1px solid var(--hair); }
-.judges h3 { font-size: var(--t-h3); line-height: 1.3; }
-.judges p { margin-block-start: var(--s-1); color: var(--ink-2); font-size: var(--t-sm); line-height: 1.5; }
+/* ---- the board ------------------------------------------------------------------- */
+.board { display: grid; gap: var(--s-3); }
+.judge { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-2); padding-inline-end: var(--s-4);
+  border-radius: var(--r); background: var(--ink); color: var(--cream); }
+.judge img { inline-size: 4.75rem; block-size: 4.75rem; flex: none; border-radius: 0.75rem; filter: grayscale(1); background: #2a221d; }
+.judge h3 { font-size: var(--t-h3); line-height: 1.25; }
+.judge p { margin-block-start: 0.2rem; color: var(--muted); font-size: 0.875rem; line-height: 1.4; }
 
-/* ---- the route ---------------------------------------------------------------- */
-.route-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-3); margin-block-end: var(--s-5); }
-.route-head .sec-h { margin: 0; }
-.legend { display: flex; gap: var(--s-4); color: var(--ink-2); font-size: var(--t-sm); }
+/* ---- the route ------------------------------------------------------------------- */
+.legend { display: flex; gap: var(--s-4); margin-block: calc(-1 * var(--s-2)) var(--s-5); color: var(--ink-2); font-size: var(--t-sm); }
 .legend li { display: inline-flex; align-items: center; gap: var(--s-2); }
-.legend .dot { --d: 1.375rem; }
-.dot { --d: 2.75rem; display: grid; place-items: center; inline-size: var(--d); block-size: var(--d); border-radius: 50%;
-  background: var(--ink); color: #fff; box-shadow: 0 0 0 4px var(--paper); position: relative; z-index: 1; }
-.dot .ic { inline-size: 62%; block-size: 62%; }
-.field .dot, .dot.field { background: var(--copper); }
-.demo .dot { background: var(--copper); box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--copper), 0 0 0 9px var(--paper); }
-.route { --d: 2.75rem; --line: 2px; display: grid; }
+.legend .pt { --d: 1.375rem; }
+.pt { --d: 2.625rem; display: grid; place-items: center; inline-size: var(--d); block-size: var(--d); border-radius: 50%;
+  background: var(--ink); color: var(--cream); box-shadow: 0 0 0 4px var(--bg); position: relative; z-index: 1; }
+.pt .ic { inline-size: 58%; block-size: 58%; }
+.field .pt, .pt.field { background: var(--orange); }
+.final .pt { background: var(--orange); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--orange), 0 0 0 9px var(--bg); }
+.route { --d: 2.625rem; --line: 2px; display: grid; }
 .stop { position: relative; display: grid; grid-template-columns: var(--d) 1fr; column-gap: var(--s-4); padding-block-end: var(--s-5); }
-.stop .dot { grid-row: 1 / span 3; }
+.stop .pt { grid-row: 1 / span 3; }
 .stop::before, .stop::after { content: ""; position: absolute; inset-inline-start: calc(var(--d) / 2 - var(--line) / 2);
-  inline-size: 0; border-inline-start: var(--line) solid var(--copper); }
+  inline-size: 0; border-inline-start: var(--line) solid var(--ink); }
 .stop::before { inset-block-start: 0; block-size: calc(var(--d) / 2); }
 .stop::after { inset-block-start: calc(var(--d) / 2); inset-block-end: 0; }
 .stop:first-child::before, .stop:last-child::after { display: none; }
-.stop:nth-last-child(2)::after, .stop:last-child::before { border-inline-start-style: dashed; }
-.stop .when { display: flex; gap: var(--s-2); align-items: baseline; line-height: 1.3; padding-block-start: 0.1rem; }
+.stop:nth-last-child(2)::after, .stop:last-child::before { border-inline-start-style: dashed; border-color: var(--orange); }
+.stop .when { display: flex; gap: var(--s-3); align-items: baseline; line-height: 1.3; padding-block-start: 0.15rem; }
 .stop .wk { color: var(--ink-2); font-size: var(--t-sm); }
-.stop .d { color: var(--copper); font-weight: 700; }
+.stop .d { font-family: var(--f-mono); font-size: var(--t-sm); color: var(--orange-text); letter-spacing: 0.06em; }
 .stop .host { font-weight: 700; line-height: 1.35; }
 .stop .sub { color: var(--ink-2); font-size: var(--t-sm); line-height: 1.4; }
-.demo .wk, .demo .host { color: var(--copper); font-weight: 700; }
+.final .wk { font: italic 900 1.375rem / 1 var(--f-display); color: var(--orange-text); letter-spacing: 0.01em; }
+.final .host { color: var(--orange-text); }
 
-/* ---- registration ------------------------------------------------------------- */
-.rsvp { background: var(--sand); border-radius: var(--radius); padding: var(--s-6) var(--s-5); text-align: center; }
-.rsvp .sec-h { margin-block-end: var(--s-3); }
+/* ---- tagline and pill ---------------------------------------------------------------- */
+.tagline { margin-block-start: var(--s-8); padding-inline-start: 0.2em; text-align: left;
+  font: italic 900 clamp(1.75rem, 8.2vw, 3.5rem) / 0.95 var(--f-display); text-transform: uppercase;
+  text-shadow: -0.05em 0 0 var(--echo-1), -0.1em 0 0 var(--bg), -0.15em 0 0 var(--echo-2); }
+.tagline span { display: block; }
+.tagline i { font-style: inherit; color: var(--orange); }
+.pill { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 var(--s-2);
+  margin-block-start: var(--s-5); padding: var(--s-4) var(--s-5); border-radius: 999px;
+  background: var(--ink); color: var(--cream); font-weight: 700; text-align: center; line-height: 1.35; }
+.pill i { font-style: normal; color: var(--orange-glow); padding-inline: 0.2em; }
+.pill .sep { display: none; }
+
+/* ---- registration ------------------------------------------------------------------ */
+.rsvp { text-align: center; }
+.rsvp .open { display: inline-block; margin-block-end: var(--s-4); font-size: var(--t-sm); font-weight: 700; color: var(--orange-text); }
 .rsvp p { color: var(--ink-2); }
 .rsvp .btn { margin-block-start: var(--s-5); }
 .rsvp .alt { margin-block-start: var(--s-4); font-size: var(--t-sm); }
-.rsvp .alt a, .send-err a { color: var(--rust); font-weight: 700; text-underline-offset: 0.2em; }
-.rsvp .open { display: inline-block; margin-block-end: var(--s-4); padding: var(--s-1) var(--s-3); border-radius: 99px;
-  background: var(--paper); color: var(--copper); font-size: var(--t-sm); font-weight: 700; }
+.rsvp .alt a, .send-err a { color: var(--orange-text); font-weight: 700; text-underline-offset: 0.2em; }
 .reg { display: grid; gap: var(--s-4); text-align: start; margin: var(--s-2) auto 0; max-inline-size: 36rem; }
 .fld label { display: block; margin-block-end: var(--s-1); font-size: var(--t-sm); font-weight: 700; }
 .fld input {
-  inline-size: 100%; min-block-size: 3rem; padding: var(--s-2) var(--s-3);
-  border: 1.5px solid var(--hair); border-radius: 0.5rem; background: var(--paper); color: var(--ink);
+  inline-size: 100%; min-block-size: 3.125rem; padding: var(--s-2) var(--s-4);
+  border: 1.5px solid rgb(21 16 12 / 0.18); border-radius: 0.875rem; background: #F7F3EA; color: var(--ink);
   font: 400 var(--t-body) / 1.4 var(--f-body); text-align: start;
   transition: border-color 160ms var(--ease), box-shadow 160ms var(--ease);
 }
 .fld input[dir="ltr"], .fld input[dir="auto"] { text-align: right; }
-.fld input:focus { outline: none; border-color: var(--copper); box-shadow: 0 0 0 3px rgb(183 64 38 / 0.15); }
-.fld input[aria-invalid="true"] { border-color: var(--copper); }
-.rsvp .fe { margin-block-start: var(--s-1); color: var(--copper); font-size: var(--t-util); font-weight: 700; }
+.fld input:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 3px rgb(210 96 46 / 0.18); }
+.fld input[aria-invalid="true"] { border-color: var(--orange); }
+.rsvp .fe { margin-block-start: var(--s-1); color: var(--orange-text); font-size: var(--t-util); font-weight: 700; }
 .fe:empty { display: none; }
 .reg .btn { inline-size: 100%; margin-block-start: var(--s-1); }
 .reg .btn:disabled { opacity: 0.7; cursor: progress; }
 .rsvp .why { margin-block-start: var(--s-3); font-size: var(--t-sm); text-align: center; }
-.rsvp .send-err { margin-block-start: var(--s-3); color: var(--copper); font-weight: 700; font-size: var(--t-sm); text-align: center; }
+.rsvp .send-err { margin-block-start: var(--s-3); color: var(--orange-text); font-weight: 700; font-size: var(--t-sm); text-align: center; }
 .hp { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
 .rsvp .done-h { color: var(--ink); font-size: var(--t-h3); font-weight: 700; }
 .done:focus { outline: none; }
 @media (min-width: 30rem) { .reg { grid-template-columns: 1fr 1fr; column-gap: var(--s-3); } .reg .wide { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: no-preference) {
-  #rsvp:target .rsvp { animation: ping 900ms var(--ease) 350ms; }
-  @keyframes ping { 0% { box-shadow: 0 0 0 0 rgb(183 64 38 / 0.45); } 100% { box-shadow: 0 0 0 1rem rgb(183 64 38 / 0); } }
+  #rsvp:target .btn { animation: ping 900ms var(--ease) 350ms; }
+  @keyframes ping { 0% { box-shadow: 0 0 0 0 rgb(210 96 46 / 0.5); } 100% { box-shadow: 0 0 0 0.9rem rgb(210 96 46 / 0); } }
   .done:not([hidden]) { animation: drop 260ms var(--ease); }
 }
 .sign { margin-block: var(--s-7) var(--s-8); text-align: center; }
 .sign p:first-child { color: var(--ink-2); }
 .sign p + p { font-weight: 700; font-size: var(--t-h3); }
-.sign img { display: block; margin: var(--s-4) auto 0; inline-size: 2.75rem; block-size: auto; opacity: 0.9; }
+.sign img { display: block; margin: var(--s-4) auto 0; inline-size: 2.5rem; block-size: auto; opacity: 0.85; }
 
-/* ---- wider screens ------------------------------------------------------------ */
+/* ---- wider screens ------------------------------------------------------------------ */
 @media (min-width: 46rem) {
-  .board .wrap { grid-template-columns: 1fr 1fr; align-items: end; column-gap: var(--s-7); }
-  address { font-size: var(--t-body); }
-  .info { grid-template-columns: auto auto auto; justify-content: space-between; }
-  .judges { display: grid; grid-template-columns: 1fr 1fr; padding: var(--s-2) var(--s-5); }
-  .judges li { padding-inline: var(--s-4); }
-  .judges li + li { border-block-start: 0; }
-  .judges li:nth-child(n + 3) { border-block-start: 1px solid var(--hair); }
-  .judges li:nth-child(odd) { border-inline-end: 1px solid var(--hair); }
+  .night { grid-template-columns: 1fr 1fr; align-items: end; column-gap: var(--s-7); }
+  .info { grid-template-columns: repeat(3, 1fr); }
+  .board { grid-template-columns: 1fr 1fr; }
+  .pill { font-size: var(--t-h3); }
+  .pill .sep { display: inline; }
   /* the route reads like the invitation: two rows, right to left, six to a row */
   .route { grid-template-columns: repeat(6, 1fr); row-gap: var(--s-6); }
   .stop { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0; --top: 1.75rem; }
   .stop .when { display: contents; }
   .stop .wk { order: -2; block-size: var(--top); }
-  .stop .dot { order: -1; margin-block-end: var(--s-2); }
+  .stop .pt { order: -1; margin-block-end: var(--s-2); }
   .stop .host { font-size: var(--t-sm); text-wrap: balance; }
   .stop .sub { font-size: var(--t-util); }
   .stop::before, .stop::after { inset-block-start: calc(var(--top) + var(--d) / 2 - var(--line) / 2); block-size: 0; inline-size: 50%;
-    border-inline-start: 0; border-block-start: var(--line) solid var(--copper); }
+    border-inline-start: 0; border-block-start: var(--line) solid var(--ink); }
   .stop::before { inset-inline-start: 0; }
   .stop::after { inset-inline-start: auto; inset-inline-end: 0; inset-block-end: auto; }
-  .stop:nth-last-child(2)::after, .stop:last-child::before { border-block-start-style: dashed; }
-  .rsvp { padding: var(--s-7) var(--s-6); }
+  .stop:nth-last-child(2)::after, .stop:last-child::before { border-block-start-style: dashed; border-color: var(--orange); }
+  .final .wk { font-size: 1.25rem; }
 }
 </style>
 </head>
@@ -266,35 +310,35 @@ address strong { display: block; color: var(--paper); }
   <symbol id="i-bus" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="14" rx="2.5"/><path d="M5 11h14M8.5 20.5v-3M15.5 20.5v-3M8.5 14.5h.01M15.5 14.5h.01"/></symbol>
   <symbol id="i-id" viewBox="0 0 24 24"><rect x="2.8" y="5.5" width="18.4" height="13" rx="2"/><circle cx="8.6" cy="10.8" r="2.1"/><path d="M5.6 15.6c.6-1.5 1.7-2.2 3-2.2s2.4.7 3 2.2M14.4 10h4M14.4 13.4h3"/></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
-  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
   <symbol id="i-nav" viewBox="0 0 24 24"><path d="M20 4 3.5 10.8l7 2.7 2.7 7z"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4.2 19.8l1.2-4.1A8 8 0 1 1 8.4 18.7z"/><path d="M9 9.6c.2 2.3 2.1 4.3 4.5 4.6l1.1-1.2 1.7.8-.4 1.6c-3.8.4-7.4-3.1-7.1-6.9l1.6-.4.8 1.7z"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
 </svg>
 
 <header class="wrap">
-  <a class="top" href="../" aria-label="FRONTLINE, לאתר המועדון">
-    <img class="mark" src="../assets/img/mark.webp" width="440" height="404" alt="">
-    <img class="word" src="lockup.webp" width="640" height="141" alt="">
-  </a>
+  <div class="bar mono" dir="ltr" lang="en">
+    <a href="../" aria-label="FRONTLINE, לאתר המועדון"><img src="mark.webp" width="128" height="124" alt=""><span>FRONTLINE · SOCIAL VENTURES CLUB</span></a>
+    <span class="co">COHORT 01 <b>× DELOITTE</b></span>
+  </div>
 </header>
 
 <main>
-  <section class="hero wrap" aria-labelledby="title">
-    <h1 id="title"><span>הנכם מוזמנים</span> <span class="accent">לערב הצגת המיזמים.</span></h1>
-    <p class="lead"><strong>FRONTLINE Demo Night</strong> הוא ערב הסיום של מועדון היזמות החברתית FRONTLINE באגודת הסטודנטים של אוניברסיטת רייכמן. צוותי הסטודנטים יציגו בפני חבר השופטים את המיזמים החברתיים שבנו במהלך הסמסטר. <span class="quiet">ערב סגור למוזמנים בלבד.</span></p>
-    <ul class="facts" aria-label="בקצרה">
-      <li><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg>שלישי, 12.01.2027</li>
-      <li><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>18:30</li>
-      <li><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg>מרכז עזריאלי, תל אביב</li>
-    </ul>
-    <a class="btn" href="#rsvp">לאישור הגעה<svg class="ic" aria-hidden="true"><use href="#i-down"/></svg></a>
+  <section class="wrap" aria-labelledby="title">
+    <p class="display" dir="ltr" lang="en" role="img" aria-label="FRONT STAGE"><span class="solid">FRONT</span><span class="outline" data-echo="STAGE">STAGE<span class="dot"></span></span></p>
+    <h1 id="title">הנכם מוזמנים <span>לערב הצגת המיזמים.</span></h1>
+    <p class="lead"><strong>FRONT STAGE</strong> הוא ערב הסיום של מועדון היזמות החברתית FRONTLINE באגודת הסטודנטים של אוניברסיטת רייכמן. צוותי הסטודנטים יציגו בפני חבר השופטים את המיזמים החברתיים שבנו במהלך הסמסטר. ערב סגור למוזמנים בלבד.</p>
+
+    <div class="when-block" dir="ltr" lang="en">
+      <p class="big-date">12.01</p>
+      <p class="when-lines mono">SAVE YOUR SEAT<br>TUE · 18:30<br>DELOITTE · TLV</p>
+    </div>
+    <a class="btn hero-cta" href="#rsvp">לאישור הגעה<svg class="ic" aria-hidden="true"><use href="#i-down"/></svg></a>
   </section>
 
-  <section class="board" aria-labelledby="when-h">
-    <div class="wrap">
+  <section class="sec wrap" aria-labelledby="when-h">
+    <div class="lab"><h2 id="when-h">מועד ומקום</h2><span class="rule"></span><span class="tag mono" dir="ltr" lang="en">THE NIGHT</span></div>
+    <div class="card night">
       <div>
-        <h2 class="label" id="when-h">מועד ומקום</h2>
         <p class="date">שלישי, 12.01.2027</p>
         <ol class="sched">
           <li><time datetime="2027-01-12T18:30+02:00">18:30</time>קבלת פנים</li>
@@ -311,64 +355,64 @@ address strong { display: block; color: var(--paper); }
         <details class="cal">
           <summary class="ghost"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg>הוספה ליומן</summary>
           <div class="cal-menu">
-            <a class="ghost" href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=FRONTLINE%20Demo%20Night%2C%20%D7%A2%D7%A8%D7%91%20%D7%94%D7%A6%D7%92%D7%AA%20%D7%94%D7%9E%D7%99%D7%96%D7%9E%D7%99%D7%9D&amp;dates=20270112T183000%2F20270112T210000&amp;ctz=Asia%2FJerusalem&amp;location=%D7%9E%D7%A9%D7%A8%D7%93%D7%99%20Deloitte%2C%20%D7%A7%D7%95%D7%9E%D7%94%2047%2C%20%D7%9E%D7%A8%D7%9B%D7%96%20%D7%A2%D7%96%D7%A8%D7%99%D7%90%D7%9C%D7%99%2C%20%D7%93%D7%A8%D7%9A%20%D7%9E%D7%A0%D7%97%D7%9D%20%D7%91%D7%92%D7%99%D7%9F%20132%2C%20%D7%AA%D7%9C%20%D7%90%D7%91%D7%99%D7%91&amp;details=18%3A30%20%D7%A7%D7%91%D7%9C%D7%AA%20%D7%A4%D7%A0%D7%99%D7%9D%0A19%3A00%20%D7%AA%D7%97%D7%99%D7%9C%D7%AA%20%D7%94%D7%A6%D7%92%D7%AA%20%D7%94%D7%9E%D7%99%D7%96%D7%9E%D7%99%D7%9D%0A21%3A00%20%D7%A1%D7%99%D7%95%D7%9D%20%D7%9E%D7%A9%D7%95%D7%A2%D7%A8%0A%0A%D7%97%D7%95%D7%91%D7%94%20%D7%9C%D7%94%D7%A6%D7%99%D7%92%20%D7%AA%D7%A2%D7%95%D7%93%D7%AA%20%D7%96%D7%94%D7%95%D7%AA%20%D7%91%D7%9B%D7%A0%D7%99%D7%A1%D7%94%20%D7%9C%D7%91%D7%A0%D7%99%D7%99%D7%9F." target="_blank" rel="noopener">יומן Google</a>
-            <a class="ghost" href="frontline-demo-night.ics" download>iPhone / Outlook</a>
+            <a class="ghost" href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=FRONT%20STAGE%2C%20%D7%A2%D7%A8%D7%91%20%D7%94%D7%A6%D7%92%D7%AA%20%D7%94%D7%9E%D7%99%D7%96%D7%9E%D7%99%D7%9D%20%D7%A9%D7%9C%20FRONTLINE&amp;dates=20270112T183000%2F20270112T210000&amp;ctz=Asia%2FJerusalem&amp;location=%D7%9E%D7%A9%D7%A8%D7%93%D7%99%20Deloitte%2C%20%D7%A7%D7%95%D7%9E%D7%94%2047%2C%20%D7%9E%D7%A8%D7%9B%D7%96%20%D7%A2%D7%96%D7%A8%D7%99%D7%90%D7%9C%D7%99%2C%20%D7%93%D7%A8%D7%9A%20%D7%9E%D7%A0%D7%97%D7%9D%20%D7%91%D7%92%D7%99%D7%9F%20132%2C%20%D7%AA%D7%9C%20%D7%90%D7%91%D7%99%D7%91&amp;details=18%3A30%20%D7%A7%D7%91%D7%9C%D7%AA%20%D7%A4%D7%A0%D7%99%D7%9D%0A19%3A00%20%D7%AA%D7%97%D7%99%D7%9C%D7%AA%20%D7%94%D7%A6%D7%92%D7%AA%20%D7%94%D7%9E%D7%99%D7%96%D7%9E%D7%99%D7%9D%0A21%3A00%20%D7%A1%D7%99%D7%95%D7%9D%20%D7%9E%D7%A9%D7%95%D7%A2%D7%A8%0A%0A%D7%97%D7%95%D7%91%D7%94%20%D7%9C%D7%94%D7%A6%D7%99%D7%92%20%D7%AA%D7%A2%D7%95%D7%93%D7%AA%20%D7%96%D7%94%D7%95%D7%AA%20%D7%91%D7%9B%D7%A0%D7%99%D7%A1%D7%94%20%D7%9C%D7%91%D7%A0%D7%99%D7%99%D7%9F." target="_blank" rel="noopener">יומן Google</a>
+            <a class="ghost" href="front-stage.ics" download>iPhone / Outlook</a>
           </div>
         </details>
       </div>
     </div>
-  </section>
-
-  <section class="sec wrap" aria-label="טוב לדעת">
     <ul class="info">
-      <li><span class="bub"><svg class="ic" aria-hidden="true"><use href="#i-cup"/></svg></span><span><strong>יוגש כיבוד</strong></span></li>
-      <li><span class="bub"><svg class="ic" aria-hidden="true"><use href="#i-bus"/></svg></span><span><strong>מומלץ להגיע בתחבורה ציבורית</strong><span>יש חניה בתשלום</span></span></li>
-      <li><span class="bub"><svg class="ic" aria-hidden="true"><use href="#i-id"/></svg></span><span><strong>חובה להציג תעודת זהות</strong><span>בכניסה לבניין</span></span></li>
+      <li><svg class="ic" aria-hidden="true"><use href="#i-cup"/></svg><span><strong>יוגש כיבוד</strong></span></li>
+      <li><svg class="ic" aria-hidden="true"><use href="#i-bus"/></svg><span><strong>מומלץ להגיע בתחבורה ציבורית</strong><small>יש חניה בתשלום</small></span></li>
+      <li><svg class="ic" aria-hidden="true"><use href="#i-id"/></svg><span><strong>חובה להציג תעודת זהות</strong><small>בכניסה לבניין</small></span></li>
     </ul>
   </section>
 
   <section class="sec wrap" aria-labelledby="judges-h">
-    <h2 class="sec-h" id="judges-h">חבר השופטים</h2>
-    <ul class="judges">
-      <li><h3>יניב ריבלין</h3><p>יזם ומשקיע, לשעבר מנכ״ל Bird ישראל</p></li>
-      <li><h3>דב קצוביץ</h3><p>שותף ב-Deloitte<br>ראש תחום הערכות שווי בחטיבת הייעוץ</p></li>
-      <li><h3>עופר פלין</h3><p>מנכ״ל ושותף מייסד, Great Mindz</p></li>
-      <li><h3>ד״ר עדי קול</h3><p>דיקנית הסטודנטים<br>מנהלת אקסלרטור Up-Rise למיזמי אימפקט</p></li>
+    <div class="lab"><h2 id="judges-h">חבר השופטים</h2><span class="rule"></span><span class="tag mono" dir="ltr" lang="en">THE BOARD</span></div>
+    <ul class="board">
+      <li class="judge"><img src="judge-1.webp" width="192" height="192" alt="" loading="lazy"><div><h3>יניב ריבלין</h3><p>יזם ומשקיע, לשעבר מנכ״ל Bird ישראל</p></div></li>
+      <li class="judge"><img src="judge-2.webp" width="192" height="192" alt="" loading="lazy"><div><h3>דב קצוביץ</h3><p>שותף ב-Deloitte<br>ראש תחום הערכות שווי בחטיבת הייעוץ</p></div></li>
+      <li class="judge"><img src="judge-3.webp" width="192" height="192" alt="" loading="lazy"><div><h3>עופר פלין</h3><p>מנכ״ל ושותף מייסד, Great Mindz</p></div></li>
+      <li class="judge"><img src="judge-4.webp" width="192" height="192" alt="" loading="lazy"><div><h3>ד״ר עדי קול</h3><p>דיקנית הסטודנטים<br>מנהלת אקסלרטור Up-Rise למיזמי אימפקט</p></div></li>
     </ul>
   </section>
 
   <section class="sec wrap" aria-labelledby="route-h">
-    <div class="route-head">
-      <h2 class="sec-h" id="route-h">הדרך עד לכאן</h2>
-      <ul class="legend">
-        <li><span class="dot field"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></span>בשטח</li>
-        <li><span class="dot"><svg class="ic" aria-hidden="true"><use href="#i-camp"/></svg></span>בקמפוס</li>
-      </ul>
-    </div>
+    <div class="lab"><h2 id="route-h">הדרך עד לכאן</h2><span class="rule"></span><span class="tag mono" dir="ltr" lang="en">THE ROAD</span></div>
+    <ul class="legend">
+      <li><span class="pt field"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></span>בשטח</li>
+      <li><span class="pt"><svg class="ic" aria-hidden="true"><use href="#i-camp"/></svg></span>בקמפוס</li>
+    </ul>
     <ol class="route">
-      <li class="stop"><span class="dot" title="בקמפוס"><svg class="ic" aria-hidden="true"><use href="#i-camp"/></svg></span><span class="when"><span class="wk">שבוע 1</span><span class="d">10.11</span></span><span class="host">אלון בריקמן</span></li>
-      <li class="stop field"><span class="dot" title="בשטח"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></span><span class="when"><span class="wk">שבוע 2</span><span class="d">17.11</span></span><span class="host">הגל שלי</span></li>
-      <li class="stop field"><span class="dot" title="בשטח"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></span><span class="when"><span class="wk">שבוע 3</span><span class="d">24.11</span></span><span class="host">אלון ואלה</span></li>
-      <li class="stop field"><span class="dot" title="בשטח"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></span><span class="when"><span class="wk">שבוע 4</span><span class="d">01.12</span></span><span class="host">המרחב החברתי</span></li>
-      <li class="stop"><span class="dot" title="בקמפוס"><svg class="ic" aria-hidden="true"><use href="#i-camp"/></svg></span><span class="when"><span class="wk">שבוע 5</span><span class="d">08.12</span></span><span class="host">העוגן</span></li>
-      <li class="stop field"><span class="dot" title="בשטח"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></span><span class="when"><span class="wk">שבוע 6</span><span class="d">15.12</span></span><span class="host">אתגרים</span></li>
-      <li class="stop field"><span class="dot" title="בשטח"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></span><span class="when"><span class="wk">שבוע 7</span><span class="d">22.12</span></span><span class="host">עמיר מנחם</span><span class="sub">מייסד חמש אצבעות</span></li>
-      <li class="stop"><span class="dot" title="בקמפוס"><svg class="ic" aria-hidden="true"><use href="#i-camp"/></svg></span><span class="when"><span class="wk">שבוע 8</span><span class="d">29.12</span></span><span class="host">ערב יזמים צעירים</span><span class="sub">עבודה על המיזמים</span></li>
-      <li class="stop"><span class="dot" title="בקמפוס"><svg class="ic" aria-hidden="true"><use href="#i-camp"/></svg></span><span class="when"><span class="wk">שבוע 9</span><span class="d">05.01</span></span><span class="host">עידן מגדיש</span><span class="sub">זווית המשקיע</span></li>
-      <li class="stop"><span class="dot" title="בקמפוס"><svg class="ic" aria-hidden="true"><use href="#i-camp"/></svg></span><span class="when"><span class="wk">שבוע 10</span><span class="d">10.01</span></span><span class="host">ספרינט מיזמים</span></li>
-      <li class="stop demo"><span class="dot"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></span><span class="when"><span class="wk">Demo Night</span><span class="d">12.01</span></span><span class="host">ערב הסיום</span></li>
+      <li class="stop"><span class="pt" title="בקמפוס"><svg class="ic" aria-hidden="true"><use href="#i-camp"/></svg></span><span class="when"><span class="wk">שבוע 1</span><span class="d">10.11</span></span><span class="host">אלון בריקמן</span></li>
+      <li class="stop field"><span class="pt" title="בשטח"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></span><span class="when"><span class="wk">שבוע 2</span><span class="d">17.11</span></span><span class="host">הגל שלי</span></li>
+      <li class="stop field"><span class="pt" title="בשטח"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></span><span class="when"><span class="wk">שבוע 3</span><span class="d">24.11</span></span><span class="host">אלון ואלה</span></li>
+      <li class="stop field"><span class="pt" title="בשטח"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></span><span class="when"><span class="wk">שבוע 4</span><span class="d">01.12</span></span><span class="host">המרחב החברתי</span></li>
+      <li class="stop"><span class="pt" title="בקמפוס"><svg class="ic" aria-hidden="true"><use href="#i-camp"/></svg></span><span class="when"><span class="wk">שבוע 5</span><span class="d">08.12</span></span><span class="host">העוגן</span></li>
+      <li class="stop field"><span class="pt" title="בשטח"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></span><span class="when"><span class="wk">שבוע 6</span><span class="d">15.12</span></span><span class="host">אתגרים</span></li>
+      <li class="stop field"><span class="pt" title="בשטח"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></span><span class="when"><span class="wk">שבוע 7</span><span class="d">22.12</span></span><span class="host">עמיר מנחם</span><span class="sub">מייסד חמש אצבעות</span></li>
+      <li class="stop"><span class="pt" title="בקמפוס"><svg class="ic" aria-hidden="true"><use href="#i-camp"/></svg></span><span class="when"><span class="wk">שבוע 8</span><span class="d">29.12</span></span><span class="host">ערב יזמים צעירים</span><span class="sub">עבודה על המיזמים</span></li>
+      <li class="stop"><span class="pt" title="בקמפוס"><svg class="ic" aria-hidden="true"><use href="#i-camp"/></svg></span><span class="when"><span class="wk">שבוע 9</span><span class="d">05.01</span></span><span class="host">עידן מגדיש</span><span class="sub">זווית המשקיע</span></li>
+      <li class="stop"><span class="pt" title="בקמפוס"><svg class="ic" aria-hidden="true"><use href="#i-camp"/></svg></span><span class="when"><span class="wk">שבוע 10</span><span class="d">10.01</span></span><span class="host">ספרינט מיזמים</span></li>
+      <li class="stop final"><span class="pt"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></span><span class="when"><span class="wk" dir="ltr" lang="en">FRONT STAGE</span><span class="d">12.01</span></span><span class="host">ערב הסיום</span></li>
     </ol>
   </section>
 
+  <section class="wrap" aria-label="בקצרה">
+    <p class="tagline" dir="ltr" lang="en"><span>Social entrepreneurship<i>.</i></span> <span>Live on stage<i>.</i></span></p>
+    <p class="pill"><span>יום שלישי, 12.01 <i aria-hidden="true">•</i> 18:30</span><i class="sep" aria-hidden="true">•</i><span>משרדי Deloitte, תל אביב</span></p>
+  </section>
+
   <section class="sec wrap" id="rsvp" aria-labelledby="rsvp-h">
+    <div class="lab"><h2 id="rsvp-h">אישור הגעה</h2><span class="rule"></span><span class="tag mono" dir="ltr" lang="en">RSVP</span></div>
     <!-- States (data-state): wa = WhatsApp RSVP (no form backend yet; also the no-JS path), form, sent, closed.
          Each block lists the states it shows in (data-show); the script at the end switches them. -->
     <div class="rsvp" data-state="wa">
-      <h2 class="sec-h" id="rsvp-h">אישור הגעה</h2>
       <p class="open" data-show="wa form">ההרשמה פתוחה עד <bdi class="num">10.01</bdi></p>
       <div data-show="wa">
         <p>ערב סגור למוזמנים בלבד. נשמח שתאשרו הגעה מראש, בהודעה קצרה.</p>
-        <a class="btn" href="https://wa.me/972545647400?text=%D7%94%D7%99%D7%99%2C%20%D7%90%D7%A0%D7%99%20%D7%A8%D7%95%D7%A6%D7%94%20%D7%9C%D7%90%D7%A9%D7%A8%20%D7%94%D7%92%D7%A2%D7%94%20%D7%9C-Demo%20Night%20%D7%A9%D7%9C%20FRONTLINE%20%D7%91-12.01" target="_blank" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>אישור הגעה בוואטסאפ</a>
+        <a class="btn" href="https://wa.me/972545647400?text=%D7%94%D7%99%D7%99%2C%20%D7%90%D7%A0%D7%99%20%D7%A8%D7%95%D7%A6%D7%94%20%D7%9C%D7%90%D7%A9%D7%A8%20%D7%94%D7%92%D7%A2%D7%94%20%D7%9C-FRONT%20STAGE%20%D7%A9%D7%9C%20FRONTLINE%20%D7%91-12.01" target="_blank" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>אישור הגעה בוואטסאפ</a>
       </div>
       <form class="reg" data-show="form" hidden novalidate>
         <div class="hp" aria-hidden="true"><label>אתר <input name="website" tabindex="-1" autocomplete="off"></label></div>
@@ -380,7 +424,7 @@ address strong { display: block; color: var(--paper); }
         <div class="wide">
           <button class="btn" type="submit">שליחה</button>
           <p class="why">הפרטים נדרשים לאישור הכניסה לבניין בלבד.</p>
-          <p class="send-err" role="alert" hidden>השליחה לא הצליחה. אפשר לנסות שוב, או <a href="https://wa.me/972545647400?text=%D7%94%D7%99%D7%99%2C%20%D7%90%D7%A0%D7%99%20%D7%A8%D7%95%D7%A6%D7%94%20%D7%9C%D7%90%D7%A9%D7%A8%20%D7%94%D7%92%D7%A2%D7%94%20%D7%9C-Demo%20Night%20%D7%A9%D7%9C%20FRONTLINE%20%D7%91-12.01" target="_blank" rel="noopener">לאשר הגעה בוואטסאפ</a>.</p>
+          <p class="send-err" role="alert" hidden>השליחה לא הצליחה. אפשר לנסות שוב, או <a href="https://wa.me/972545647400?text=%D7%94%D7%99%D7%99%2C%20%D7%90%D7%A0%D7%99%20%D7%A8%D7%95%D7%A6%D7%94%20%D7%9C%D7%90%D7%A9%D7%A8%20%D7%94%D7%92%D7%A2%D7%94%20%D7%9C-FRONT%20STAGE%20%D7%A9%D7%9C%20FRONTLINE%20%D7%91-12.01" target="_blank" rel="noopener">לאשר הגעה בוואטסאפ</a>.</p>
         </div>
       </form>
       <div class="done" data-show="sent" hidden tabindex="-1">
@@ -395,7 +439,7 @@ address strong { display: block; color: var(--paper); }
   <footer class="sign wrap">
     <p>נשמח לראותכם,</p>
     <p>צוות FRONTLINE</p>
-    <img src="../assets/img/mark.webp" width="440" height="404" alt="" loading="lazy">
+    <img src="mark.webp" width="128" height="124" alt="" loading="lazy">
   </footer>
 </main>
 <script>
@@ -411,7 +455,7 @@ address strong { display: block; color: var(--paper); }
   const show = (state) => {
     box.dataset.state = state;
     box.querySelectorAll("[data-show]").forEach((el) => { el.hidden = !el.dataset.show.split(" ").includes(state); });
-    document.querySelector(".hero .btn").firstChild.textContent =
+    document.querySelector(".hero-cta").firstChild.textContent =
       state === "closed" ? "ההרשמה נסגרה" : state === "wa" ? "לאישור הגעה" : "להרשמה";
   };
   if (Date.now() > CLOSES) return show("closed");
