@@ -148,8 +148,17 @@
 
   // ---- the navigator: one chip per week, then the two sections ----
   const row = nav.querySelector(".chips");
-  const chips = weeks.map((w) =>
-    `<a class="chip is-${esc(w.status)}" href="#w${w.n}" aria-label="שבוע ${w.n}${STATUS[w.status] ? ", " + STATUS[w.status] : ""}">${w.n}</a>`);
+  // The circle's colour is the kind of meeting, read from the data: "סוג מפגש" (בשטח / קמפוס), or upcoming.
+  const KIND = { field: "שטח", campus: "קמפוס", upcoming: "עוד לפנינו" };
+  const kindOf = (w) => {
+    if (w.status === "upcoming") return "upcoming";
+    const t = ((w.fields || []).find(([k]) => k === "סוג מפגש") || [])[1] || "";
+    return t.startsWith("קמפוס") ? "campus" : t.startsWith("בשטח") ? "field" : "";
+  };
+  const chips = weeks.map((w) => {
+    const k = kindOf(w);
+    return `<a class="chip${k ? " is-" + k : ""}" href="#w${w.n}" aria-label="שבוע ${w.n}${k ? ", " + KIND[k] : ""}">${w.n}</a>`;
+  });
   if (K.ideas) chips.push(`<a class="chip is-sec" href="#ideas">בנק רעיונות</a>`);
   if (P) chips.push(`<a class="chip is-sec" href="#prep">הכנה לערב הסיום</a>`);
   row.innerHTML = chips.join("");
