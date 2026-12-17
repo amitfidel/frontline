@@ -225,6 +225,26 @@ address strong { display: block; color: var(--cream); font-size: var(--t-h3); }
 .stop .sub { color: var(--ink-2); font-size: var(--t-sm); line-height: 1.4; }
 .final .wk { font: italic 900 1.375rem / 1 var(--f-display); color: var(--orange-text); letter-spacing: 0.01em; }
 .final .host { color: var(--orange-text); }
+/* The last stop is the way in: a link to the form. --mx/--my come from the magnet script, --sc from hover/press. */
+.final { cursor: pointer; }
+.go-rsvp { --mx: 0px; --my: 0px; --sc: 1; text-decoration: none; cursor: pointer; touch-action: manipulation;
+  transform: translate(var(--mx), var(--my)) scale(var(--sc)); transition: transform 240ms var(--ease); }
+.go-rsvp::after { content: ""; position: absolute; inset: -0.875rem; border-radius: 50%; }   /* a thumb-sized hit area */
+.go-rsvp .ic { transition: transform 320ms var(--ease); }
+.go-rsvp:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 12px; border-radius: 50%; }
+.final:hover .go-rsvp .ic, .go-rsvp:focus-visible .ic { transform: rotate(36deg); }
+.final .go-rsvp:active { --sc: 0.88; transition-duration: 90ms; }
+@media (prefers-reduced-motion: no-preference) {
+  .go-rsvp::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 2px solid var(--orange);
+    opacity: 0; pointer-events: none; animation: pulse 2.4s var(--ease) infinite; }
+  @keyframes pulse { 0% { transform: scale(1); opacity: 0.6; } 70%, 100% { transform: scale(1.6); opacity: 0; } }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .final:hover .go-rsvp { --sc: 1.1; }
+  .final .go-rsvp:active { --sc: 0.88; }
+  .stop .pt { transition: transform 220ms var(--ease); }
+  .stop:not(.final):hover .pt { transform: scale(1.08); }
+}
 
 /* ---- tagline and pill ---------------------------------------------------------------- */
 .tagline { margin-block-start: var(--s-8); padding-inline-start: 0.2em; text-align: left;
@@ -268,7 +288,7 @@ address strong { display: block; color: var(--cream); font-size: var(--t-h3); }
 .done:focus { outline: none; }
 @media (min-width: 30rem) { .reg { grid-template-columns: 1fr 1fr; column-gap: var(--s-3); } .reg .wide { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: no-preference) {
-  #rsvp:target .btn { animation: ping 900ms var(--ease) 350ms; }
+  #rsvp:target .btn, #rsvp.ping .btn { animation: ping 900ms var(--ease) 350ms; }
   @keyframes ping { 0% { box-shadow: 0 0 0 0 rgb(210 96 46 / 0.5); } 100% { box-shadow: 0 0 0 0.9rem rgb(210 96 46 / 0); } }
   .done:not([hidden]) { animation: drop 260ms var(--ease); }
 }
@@ -396,7 +416,7 @@ address strong { display: block; color: var(--cream); font-size: var(--t-h3); }
       <li class="stop"><span class="pt" title="בקמפוס"><svg class="ic" aria-hidden="true"><use href="#i-camp"/></svg></span><span class="when"><span class="wk">שבוע 8</span><span class="d">29.12</span></span><span class="host">ערב יזמים צעירים</span><span class="sub">עבודה על המיזמים</span></li>
       <li class="stop"><span class="pt" title="בקמפוס"><svg class="ic" aria-hidden="true"><use href="#i-camp"/></svg></span><span class="when"><span class="wk">שבוע 9</span><span class="d">05.01</span></span><span class="host">עידן מגדיש</span><span class="sub">זווית המשקיע</span></li>
       <li class="stop"><span class="pt" title="בקמפוס"><svg class="ic" aria-hidden="true"><use href="#i-camp"/></svg></span><span class="when"><span class="wk">שבוע 10</span><span class="d">10.01</span></span><span class="host">ספרינט מיזמים</span></li>
-      <li class="stop final"><span class="pt"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></span><span class="when"><span class="wk" dir="ltr" lang="en">FRONT STAGE</span><span class="d">12.01</span></span><span class="host">ערב הסיום</span></li>
+      <li class="stop final"><a class="pt go-rsvp" href="#rsvp" aria-label="FRONT STAGE, 12.01: להרשמה"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></a><span class="when"><span class="wk" dir="ltr" lang="en">FRONT STAGE</span><span class="d">12.01</span></span><span class="host">ערב הסיום</span></li>
     </ol>
   </section>
 
@@ -510,6 +530,41 @@ address strong { display: block; color: var(--cream); font-size: var(--t-h3); }
       btn.textContent = "שליחה";
     }
   });
+})();
+
+/* Every way to the form (the hero button, the last route stop): scroll there, then put the cursor in the first
+   field (or on the WhatsApp button while the form is off). The last stop also leans toward a fine pointer. */
+(() => {
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const fine = matchMedia("(hover: hover) and (pointer: fine)");
+  const rsvp = document.getElementById("rsvp");
+  const go = (e) => {
+    e.preventDefault();
+    rsvp.scrollIntoView({ behavior: still.matches ? "auto" : "smooth", block: "start" });
+    rsvp.classList.remove("ping");
+    void rsvp.offsetWidth;                         // restart the ping on a second tap
+    rsvp.classList.add("ping");
+    const first = [...rsvp.querySelectorAll(".fld input, .btn")].find((el) => el.offsetParent !== null);
+    if (!first) return;
+    let done = false;
+    const focus = () => { if (!done) { done = true; first.focus({ preventScroll: true }); } };
+    if (still.matches) return focus();
+    window.addEventListener("scrollend", focus, { once: true });
+    setTimeout(focus, 900);                        // browsers without scrollend
+  };
+  document.querySelectorAll('a[href="#rsvp"]').forEach((a) => a.addEventListener("click", go));
+
+  const stop = document.querySelector(".final");
+  const dot = stop.querySelector(".go-rsvp");
+  stop.addEventListener("click", (e) => { if (!e.target.closest("a")) go(e); });
+  const clamp = (v) => Math.max(-6, Math.min(6, v * 0.2));
+  stop.addEventListener("pointermove", (e) => {
+    if (!fine.matches || still.matches) return;
+    const r = dot.getBoundingClientRect();
+    dot.style.setProperty("--mx", `${clamp(e.clientX - r.left - r.width / 2)}px`);
+    dot.style.setProperty("--my", `${clamp(e.clientY - r.top - r.height / 2)}px`);
+  });
+  stop.addEventListener("pointerleave", () => { dot.style.removeProperty("--mx"); dot.style.removeProperty("--my"); });
 })();
 </script>
 </body>
