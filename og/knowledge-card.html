@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Source of knowledge/og.jpg (the 1200x630 share card of the knowledge page). Not linked from any page.
+     Re-render: serve the site folder, open this at 1200x630, screenshot, save as JPEG to knowledge/og.jpg. -->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Knowledge share card</title>
+<style>
+  @font-face { font-family: "Karantina"; font-weight: 700; src: url(../assets/fonts/karantina-700-hebrew.woff2) format("woff2"); unicode-range: U+0590-05FF, U+FB1D-FB4F; }
+  @font-face { font-family: "Display"; font-style: italic; font-weight: 900; src: url(../assets/fonts/barlow-condensed-900i-latin.woff2) format("woff2"); }
+  @font-face { font-family: "Mono"; font-weight: 500; src: url(../assets/fonts/plex-mono-500-latin.woff2) format("woff2"); }
+  @font-face { font-family: "Plex"; font-weight: 700; src: url(../assets/fonts/plex-700-hebrew.woff2) format("woff2"); unicode-range: U+0590-05FF, U+FB1D-FB4F; }
+  @font-face { font-family: "Plex"; font-weight: 700; src: url(../assets/fonts/plex-700-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+  :root { --paper: #FBF8F2; --ink: #3F2E27; --ink-2: #6B5850; --rust: #8A2724; --copper: #B74026; --copper-lt: #C86334; --board: #1B1310; --glow: #E8895A; }
+  html, body { margin: 0; }
+  body { width: 1200px; height: 630px; overflow: hidden; position: relative; box-sizing: border-box; background: var(--paper); color: var(--ink); font-family: "Plex", sans-serif; }
+  .bar { position: absolute; left: 64px; right: 64px; top: 40px; display: flex; justify-content: space-between; align-items: center;
+    padding-bottom: 16px; border-bottom: 2px solid var(--ink); font: 500 17px/1 "Mono"; letter-spacing: .22em; direction: ltr; }
+  .bar img { width: 32px; height: auto; vertical-align: middle; margin-right: 14px; }
+  .bar b { color: var(--copper); font-weight: 500; }
+  h1 { position: absolute; right: 64px; top: 112px; margin: 0; font: 700 172px/.84 "Karantina"; }
+  h1 span { display: block; color: var(--rust); }
+  .sub { position: absolute; right: 64px; top: 452px; margin: 0; font-size: 30px; color: var(--ink-2); }
+  .weeks { position: absolute; right: 64px; bottom: 52px; display: flex; gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .weeks li { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; box-sizing: border-box;
+    border: 2.5px solid var(--ink); font: italic 900 24px/1 "Display"; direction: ltr; }
+  .weeks .rec { background: var(--board); border-color: var(--board); color: var(--glow); }
+  .weeks .vol { background: var(--copper); border-color: var(--copper); color: var(--paper); }
+  .weeks .next { border-style: dashed; border-color: var(--copper-lt); color: var(--copper); }
+</style>
+</head>
+<body>
+  <div class="bar"><span><img src="../demo-night/mark.webp" alt="">FRONTLINE · SOCIAL VENTURES CLUB</span><span>FIELD NOTES <b>· 2026-27</b></span></div>
+  <h1>מאגר הידע <span>של המועדון</span></h1>
+  <p class="sub">מי הגיע, על מה דיברנו, ומה כדאי לקחת ממנו למיזם שלכם.</p>
+  <ul class="weeks">
+    <li>01</li><li>02</li><li class="vol">03</li><li>04</li><li class="rec">05</li><li class="rec">06</li>
+    <li class="next">07</li><li class="next">08</li><li class="next">09</li><li class="next">10</li>
+  </ul>
+</body>
+</html>

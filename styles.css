@@ -487,6 +487,27 @@ h2.display::after {
 .people-list { display: grid; gap: var(--s-5); padding: 0; list-style: none; }
 .partner-names { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); margin-block-start: var(--s-5); padding: 0; list-style: none; font-weight: 700; }
 
+/* The entry to the knowledge page (knowledge/), under the speakers. */
+.knowledge-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-block-start: var(--s-6);
+  padding: var(--s-5);
+  border: 1.5px solid var(--rust);
+  border-radius: var(--radius);
+  color: var(--ink);
+  text-decoration: none;
+  max-inline-size: var(--measure);
+}
+.knowledge-copy { display: grid; gap: var(--s-1); }
+.knowledge-title { font: 700 clamp(2rem, 1.6rem + 1.8vw, 2.75rem) / 1 var(--f-display); color: var(--rust); }
+.knowledge-sub { color: var(--ink-2); font-size: var(--t-sm); line-height: 1.45; }
+.knowledge-arrow { flex: none; display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; border-radius: 50%; background: var(--rust); color: var(--paper); font-weight: 700; }
+.knowledge-link:hover { background: rgb(138 39 36 / 0.05); }
+.knowledge-link:hover .knowledge-arrow { background: var(--rust-deep); }
+
 .partner {
   margin-block-start: var(--s-7);
   padding: var(--s-6) var(--gutter);
