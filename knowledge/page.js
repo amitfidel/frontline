@@ -100,8 +100,8 @@
     }
     if (st.slides) h += `<ol class="slides">${st.slides.map(([n, q, t], j) =>
       `<li><span class="s-n">${pad(j + 1)}</span><div><b>${md(n)}</b><span>${md(q)}</span></div>${t ? `<time>${md(t)}</time>` : ""}</li>`).join("")}</ol>`;
-    if (st.track) h += `<ol class="track">${st.track.map((t) =>
-      `<li class="${t.final ? "final" : ""}"><p class="t-when">${md(t.when)}</p><h5>${md(t.title)}</h5><p>${md(t.text)}</p></li>`).join("")}</ol>`;
+    if (st.track) h += `<ol class="track" tabindex="0" aria-label="ציר הזמן של הסמסטר">${st.track.map((t) =>
+      `<li class="${t.final ? "final" : ""}" data-d="${iso(t.date)}"><p class="t-when">שבוע ${t.n} · ${esc(t.date.slice(0, 5))}</p><h5>${md(t.title)}</h5>${t.deadline ? `<p class="t-dl">${md(t.deadline)}</p>` : ""}${t.text ? `<p>${md(t.text)}</p>` : ""}<span class="t-here"></span></li>`).join("")}</ol>`;
     if (st.question) h += `<div class="key-q"><p>שאלת המפתח של בורד השופטים</p><strong>${md(st.question)}</strong></div>`;
     if (st.rules) h += `<p class="rules-t">${md(st.rules.title)}</p><ol class="rules">${st.rules.items.map((r, j) =>
       `<li><span>${j + 1}</span><h5>${md(r.title)}</h5><p>${md(r.text)}</p></li>`).join("")}</ol>`;
@@ -171,5 +171,32 @@
     }, { rootMargin: "-35% 0px -60% 0px" });
     links.forEach((_, id) => { const el = document.getElementById(id); if (el) io.observe(el); });
     const top = document.getElementById("top"); if (top) io.observe(top);
+  }
+  // ---- "we are here": the latest stop dated today or earlier, by the visitor's Israel date; runs again at midnight ----
+  const track = document.querySelector(".track");
+  if (track) {
+    const stops = [...track.children];
+    const mark = () => {
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
+      const last = stops.length - 1;
+      const over = today > stops[last].dataset.d;
+      let cur = 0;
+      stops.forEach((li, i) => { if (li.dataset.d <= today) cur = i; });
+      stops.forEach((li, i) => {
+        const done = over || i < cur, now = !over && i === cur;
+        li.classList.toggle("is-done", done);
+        li.classList.toggle("is-now", now);
+        li.querySelector(".t-here").textContent = now ? "אנחנו כאן" : over && i === last ? "התקיים" : "";
+        if (now) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+      });
+      const li = stops[over ? last : cur];
+      if (track.scrollWidth > track.clientWidth) {
+        // scrollBy on the strip only, so the page itself never moves.
+        const r = li.getBoundingClientRect(), n = track.getBoundingClientRect();
+        track.scrollBy({ left: r.left + r.width / 2 - (n.left + n.width / 2) });
+      }
+    };
+    mark();
+    setInterval(() => { if (document.visibilityState === "visible") mark(); }, 3600000);
   }
 })();
