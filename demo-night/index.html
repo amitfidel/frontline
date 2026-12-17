@@ -443,12 +443,14 @@ address strong { display: block; color: var(--cream); font-size: var(--t-h3); }
   </footer>
 </main>
 <script>
-/* Registration. ENDPOINT is the Google Apps Script web app URL (ends in /exec). While it is empty the
-   page keeps the WhatsApp RSVP, which is also what shows without JavaScript. The page refuses after
-   the deadline, and the Apps Script refuses again on its side. Stored columns, in this order:
-   FirstName, LastName, Email, Phone, Company, Timestamp. */
+/* Registration posts to a Google Form owned by the club: GFORM is its formResponse URL and ENTRY maps each
+   field to the form's entry id, questions in this order: FirstName, LastName, Email, Phone, Company.
+   Until all of it is filled the page keeps the WhatsApp RSVP, which is also what shows without JavaScript.
+   The page refuses after the deadline (close the Google Form then too). */
 (() => {
-  const ENDPOINT = "";
+  const GFORM = "";
+  const ENTRY = { FirstName: "", LastName: "", Email: "", Phone: "", Company: "" };
+  const ENDPOINT = GFORM && Object.values(ENTRY).every(Boolean) ? GFORM : "";
   const CLOSES = Date.parse("2027-01-10T23:59:59+02:00");
   const box = document.querySelector(".rsvp");
   const form = box.querySelector("form");
@@ -484,14 +486,21 @@ address strong { display: block; color: var(--cream); font-size: var(--t-h3); }
     const bad = fields.filter((i) => !validate(i));
     if (bad.length) return bad[0].focus();
     if (Date.now() > CLOSES) return show("closed");
+    if (form.elements.website.value) return show("sent");   // the hidden honeypot: a bot, dropped quietly
+    // Plain text only (a leading = + - @ would act as a formula in the linked Sheet), and one phone format,
+    // 05X-XXXXXXX, which also keeps the leading 0 in the Sheet.
+    const clean = (v) => v.trim().replace(/^[=+\-@\s]+/, "");
+    const phone = (v) => v.replace(/[^\d]/g, "").replace(/^972/, "0").replace(/^(0\d{2}|0\d)(\d{7})$/, "$1-$2");
     const body = new URLSearchParams();
-    ["FirstName", "LastName", "Email", "Phone", "Company", "website"].forEach((k) => body.append(k, form.elements[k].value.trim()));
+    Object.entries(ENTRY).forEach(([k, id]) => {
+      const v = form.elements[k].value;
+      body.append(`entry.${id}`, k === "Phone" ? phone(v) : k === "Email" ? v.trim() : clean(v));
+    });
     btn.disabled = true;
     btn.textContent = "שולחים...";
     try {
-      const out = await (await fetch(ENDPOINT, { method: "POST", body })).json();
-      if (out.error === "closed") return show("closed");
-      if (!out.ok) throw new Error(out.error);
+      // Google Forms answers cross-origin posts opaquely: a resolved request means it reached the form.
+      await fetch(ENDPOINT, { method: "POST", mode: "no-cors", body });
       show("sent");
       box.querySelector(".done").focus();
     } catch {
