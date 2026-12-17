@@ -246,7 +246,7 @@ window.KNOWLEDGE = {
     { n: 7, date: `22.12.2026`, speaker: `עמיר מנחם`, status: `upcoming`,
       fields: [[`נושא`, `סקייל-אפ ומורכבות מערכתית, Go-To-Market, שיווק תודעתי וגיוס שגרירים`]] },
     { n: 8, date: `29.12.2026`, status: `upcoming`,
-      fields: [[`נושא`, `עבודה על מיזמים`]] },
+      fields: [[`נושא`, `ערב יזמים צעירים: עבודה על המיזמים`]] },
     { n: 9, date: `05.01.2027`, speaker: `עידן מגדיש`, status: `upcoming`,
       fields: [[`נושא`, `נקודת המפנה: זווית המשקיע (VC)`]] },
     { n: 10, date: `10.01.2027`, status: `upcoming`,
