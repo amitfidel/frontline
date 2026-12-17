@@ -284,7 +284,27 @@ address strong { display: block; color: var(--cream); font-size: var(--t-h3); }
 .rsvp .why { margin-block-start: var(--s-3); font-size: var(--t-sm); text-align: center; }
 .rsvp .send-err { margin-block-start: var(--s-3); color: var(--orange-text); font-weight: 700; font-size: var(--t-sm); text-align: center; }
 .hp { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
-.rsvp .done-h { color: var(--ink); font-size: var(--t-h3); font-weight: 700; }
+.rsvp .fee { margin-block: calc(-1 * var(--s-2)) var(--s-4); font-size: var(--t-sm); font-weight: 700; color: var(--ink); }
+.night-fee { margin-block-start: var(--s-4); padding-block-start: var(--s-3); border-block-start: 1px solid rgb(244 238 222 / 0.16); color: var(--muted); font-size: var(--t-sm); }
+.night-fee b { display: block; color: var(--cream); font-size: var(--t-body); }
+.check { display: grid; place-items: center; inline-size: 4.5rem; block-size: 4.5rem; margin: 0 auto var(--s-4);
+  border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 6px rgb(210 96 46 / 0.18); }
+.check svg { inline-size: 2.5rem; block-size: 2.5rem; fill: none; stroke: var(--cream); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.rsvp .done-h { color: var(--ink); font-size: clamp(1.5rem, 1.15rem + 1.6vw, 1.875rem); font-weight: 700; line-height: 1.2; }
+.pay-step { margin-block-start: var(--s-5); padding: var(--s-5) var(--s-4); border-radius: var(--r); background: var(--ink); color: var(--cream); }
+.rsvp .pay-h { color: var(--cream); font-size: var(--t-h3); font-weight: 700; }
+.rsvp .pay { margin-block-start: var(--s-4); min-block-size: 3.75rem; font-size: 1.3125rem; }
+.rsvp .pay:hover { background: var(--orange); }
+.rsvp .pay-note { margin-block-start: var(--s-3); color: var(--muted); font-size: var(--t-sm); }
+.rsvp .see-you { margin-block-start: var(--s-5); }
+.more { margin-block-start: var(--s-3); min-block-size: 2.75rem; padding-inline: var(--s-3); border: 0; background: none; cursor: pointer;
+  color: var(--orange-text); font: 700 var(--t-sm) / 1.2 var(--f-body); text-decoration: underline; text-underline-offset: 0.2em; }
+@media (prefers-reduced-motion: no-preference) {
+  .done:not([hidden]) .check { animation: pop 420ms var(--ease); }
+  .done:not([hidden]) .check path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: draw 380ms var(--ease) 220ms forwards; }
+  @keyframes pop { from { transform: scale(0.6); opacity: 0; } }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+}
 .done:focus { outline: none; }
 @media (min-width: 30rem) { .reg { grid-template-columns: 1fr 1fr; column-gap: var(--s-3); } .reg .wide { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: no-preference) {
@@ -366,6 +386,7 @@ address strong { display: block; color: var(--cream); font-size: var(--t-h3); }
           <li><time datetime="2027-01-12T19:00+02:00">19:00</time>תחילת הצגת המיזמים</li>
           <li><time datetime="2027-01-12T21:00+02:00">21:00</time>סיום משוער</li>
         </ol>
+        <p class="night-fee"><b>דמי כניסה: 30 ש״ח</b>תשלום בביט אחרי ההרשמה</p>
       </div>
       <div>
         <address><strong>משרדי Deloitte, קומה 47</strong>מרכז עזריאלי, דרך מנחם בגין 132, תל אביב</address>
@@ -431,6 +452,7 @@ address strong { display: block; color: var(--cream); font-size: var(--t-h3); }
          Each block lists the states it shows in (data-show); the script at the end switches them. -->
     <div class="rsvp" data-state="wa">
       <p class="open" data-show="wa form">ההרשמה פתוחה עד <bdi class="num">10.01</bdi></p>
+      <p class="fee" data-show="wa form">דמי כניסה: 30 ש״ח, תשלום בביט אחרי ההרשמה</p>
       <div data-show="wa">
         <p>ערב סגור למוזמנים בלבד. נשמח שתאשרו הגעה מראש, בהודעה קצרה.</p>
         <a class="btn" href="https://wa.me/972545647400?text=%D7%94%D7%99%D7%99%2C%20%D7%90%D7%A0%D7%99%20%D7%A8%D7%95%D7%A6%D7%94%20%D7%9C%D7%90%D7%A9%D7%A8%20%D7%94%D7%92%D7%A2%D7%94%20%D7%9C-FRONT%20STAGE%20%D7%A9%D7%9C%20FRONTLINE%20%D7%91-12.01" target="_blank" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>אישור הגעה בוואטסאפ</a>
@@ -448,9 +470,17 @@ address strong { display: block; color: var(--cream); font-size: var(--t-h3); }
           <p class="send-err" role="alert" hidden>השליחה לא הצליחה. אפשר לנסות שוב, או <a href="https://wa.me/972545647400?text=%D7%94%D7%99%D7%99%2C%20%D7%90%D7%A0%D7%99%20%D7%A8%D7%95%D7%A6%D7%94%20%D7%9C%D7%90%D7%A9%D7%A8%20%D7%94%D7%92%D7%A2%D7%94%20%D7%9C-FRONT%20STAGE%20%D7%A9%D7%9C%20FRONTLINE%20%D7%91-12.01" target="_blank" rel="noopener">לאשר הגעה בוואטסאפ</a>.</p>
         </div>
       </form>
-      <div class="done" data-show="sent" hidden tabindex="-1">
-        <p class="done-h">נרשמתם, תודה!</p>
-        <p>נתראה ביום שלישי, 12.01, ב-18:30. לא לשכוח תעודת זהות.</p>
+      <div class="done" data-show="sent again" hidden tabindex="-1">
+        <span class="check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5.5 12.5l4.2 4.2 8.8-9.2"/></svg></span>
+        <p class="done-h" data-show="sent">ההרשמה התקבלה בהצלחה</p>
+        <p class="done-h" data-show="again">כבר נרשמת</p>
+        <div class="pay-step">
+          <p class="pay-h">נשאר רק לשלם 30 ש״ח בביט</p>
+          <a class="btn pay" href="https://www.bitpay.co.il/app/share-info?i=6bswCQ4z&amp;j=true" rel="noopener">לתשלום בביט</a>
+          <p class="pay-note" data-show="sent" aria-live="polite">מעבירים אותך לביט...</p>
+        </div>
+        <p class="see-you">נתראה ביום שלישי, 12.01, ב-18:30. לא לשכוח תעודת זהות.</p>
+        <button class="more" type="button" data-show="again">לרשום אדם נוסף</button>
       </div>
       <p data-show="closed" hidden>ההרשמה נסגרה ב-<bdi class="num">10.01</bdi>.</p>
       <p class="alt">שאלות? <a href="https://wa.me/972545647400" target="_blank" rel="noopener">וואטסאפ <bdi class="num">054-5647400</bdi></a></p>
@@ -483,7 +513,12 @@ address strong { display: block; color: var(--cream); font-size: var(--t-h3); }
   };
   if (Date.now() > CLOSES) return show("closed");
   if (!ENDPOINT) return;
-  show("form");
+  // A browser that already registered sees "כבר נרשמת" and the Bit button, not an empty form (it can still
+  // register someone else). Storage can be off (private mode): then the form simply shows.
+  const KEY = "frontstage-registered";
+  const remembered = () => { try { return !!localStorage.getItem(KEY); } catch { return false; } };
+  const remember = () => { try { localStorage.setItem(KEY, String(Date.now())); } catch { /* not stored */ } };
+  show(remembered() ? "again" : "form");
 
   const btn = form.querySelector("button");
   const err = form.querySelector(".send-err");
@@ -501,8 +536,19 @@ address strong { display: block; color: var(--cream); font-size: var(--t-h3); }
   };
   fields.forEach((i) => i.addEventListener("blur", () => { if (i.value || i.hasAttribute("aria-invalid")) validate(i); }));
 
+  box.querySelector(".more").addEventListener("click", () => {
+    form.reset();
+    fields.forEach((i) => { i.removeAttribute("aria-invalid"); document.getElementById(i.dataset.err).textContent = ""; });
+    err.hidden = true;
+    btn.disabled = false;
+    btn.textContent = "שליחה";
+    show("form");
+    form.elements.FirstName.focus();
+  });
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (btn.disabled) return;                      // a second tap while sending
     err.hidden = true;
     const bad = fields.filter((i) => !validate(i));
     if (bad.length) return bad[0].focus();
@@ -522,8 +568,12 @@ address strong { display: block; color: var(--cream); font-size: var(--t-h3); }
     try {
       // Google Forms answers cross-origin posts opaquely: a resolved request means it reached the form.
       await fetch(ENDPOINT, { method: "POST", mode: "no-cors", body });
+      remember();
       show("sent");
       box.querySelector(".done").focus();
+      // One second of "ההרשמה התקבלה בהצלחה", then on to Bit (on phones the link opens the Bit app). A same-tab
+      // navigation, so no popup blocker stops it; the button stays on the page in case it does not open.
+      setTimeout(() => { location.href = box.querySelector(".pay").href; }, 1000);
     } catch {
       err.hidden = false;
       btn.disabled = false;
