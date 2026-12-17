@@ -65,6 +65,7 @@
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 body {
@@ -189,15 +190,39 @@ address strong { display: block; color: var(--paper); }
 .demo .wk, .demo .host { color: var(--copper); font-weight: 700; }
 
 /* ---- registration ------------------------------------------------------------- */
-/* Its body (.rsvp-body) is the one place a form and a payment link drop in later. */
 .rsvp { background: var(--sand); border-radius: var(--radius); padding: var(--s-6) var(--s-5); text-align: center; }
 .rsvp .sec-h { margin-block-end: var(--s-3); }
 .rsvp p { color: var(--ink-2); }
 .rsvp .btn { margin-block-start: var(--s-5); }
-.rsvp .alt { margin-block-start: var(--s-3); font-size: var(--t-sm); }
+.rsvp .alt { margin-block-start: var(--s-4); font-size: var(--t-sm); }
+.rsvp .alt a, .send-err a { color: var(--rust); font-weight: 700; text-underline-offset: 0.2em; }
+.rsvp .open { display: inline-block; margin-block-end: var(--s-4); padding: var(--s-1) var(--s-3); border-radius: 99px;
+  background: var(--paper); color: var(--copper); font-size: var(--t-sm); font-weight: 700; }
+.reg { display: grid; gap: var(--s-4); text-align: start; margin: var(--s-2) auto 0; max-inline-size: 36rem; }
+.fld label { display: block; margin-block-end: var(--s-1); font-size: var(--t-sm); font-weight: 700; }
+.fld input {
+  inline-size: 100%; min-block-size: 3rem; padding: var(--s-2) var(--s-3);
+  border: 1.5px solid var(--hair); border-radius: 0.5rem; background: var(--paper); color: var(--ink);
+  font: 400 var(--t-body) / 1.4 var(--f-body); text-align: start;
+  transition: border-color 160ms var(--ease), box-shadow 160ms var(--ease);
+}
+.fld input[dir="ltr"], .fld input[dir="auto"] { text-align: right; }
+.fld input:focus { outline: none; border-color: var(--copper); box-shadow: 0 0 0 3px rgb(183 64 38 / 0.15); }
+.fld input[aria-invalid="true"] { border-color: var(--copper); }
+.rsvp .fe { margin-block-start: var(--s-1); color: var(--copper); font-size: var(--t-util); font-weight: 700; }
+.fe:empty { display: none; }
+.reg .btn { inline-size: 100%; margin-block-start: var(--s-1); }
+.reg .btn:disabled { opacity: 0.7; cursor: progress; }
+.rsvp .why { margin-block-start: var(--s-3); font-size: var(--t-sm); text-align: center; }
+.rsvp .send-err { margin-block-start: var(--s-3); color: var(--copper); font-weight: 700; font-size: var(--t-sm); text-align: center; }
+.hp { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+.rsvp .done-h { color: var(--ink); font-size: var(--t-h3); font-weight: 700; }
+.done:focus { outline: none; }
+@media (min-width: 30rem) { .reg { grid-template-columns: 1fr 1fr; column-gap: var(--s-3); } .reg .wide { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: no-preference) {
   #rsvp:target .rsvp { animation: ping 900ms var(--ease) 350ms; }
   @keyframes ping { 0% { box-shadow: 0 0 0 0 rgb(183 64 38 / 0.45); } 100% { box-shadow: 0 0 0 1rem rgb(183 64 38 / 0); } }
+  .done:not([hidden]) { animation: drop 260ms var(--ease); }
 }
 .sign { margin-block: var(--s-7) var(--s-8); text-align: center; }
 .sign p:first-child { color: var(--ink-2); }
@@ -336,13 +361,34 @@ address strong { display: block; color: var(--paper); }
   </section>
 
   <section class="sec wrap" id="rsvp" aria-labelledby="rsvp-h">
-    <div class="rsvp">
+    <!-- States (data-state): wa = WhatsApp RSVP (no form backend yet; also the no-JS path), form, sent, closed.
+         Each block lists the states it shows in (data-show); the script at the end switches them. -->
+    <div class="rsvp" data-state="wa">
       <h2 class="sec-h" id="rsvp-h">אישור הגעה</h2>
-      <div class="rsvp-body">
+      <p class="open" data-show="wa form">ההרשמה פתוחה עד <bdi class="num">10.01</bdi></p>
+      <div data-show="wa">
         <p>ערב סגור למוזמנים בלבד. נשמח שתאשרו הגעה מראש, בהודעה קצרה.</p>
         <a class="btn" href="https://wa.me/972545647400?text=%D7%94%D7%99%D7%99%2C%20%D7%90%D7%A0%D7%99%20%D7%A8%D7%95%D7%A6%D7%94%20%D7%9C%D7%90%D7%A9%D7%A8%20%D7%94%D7%92%D7%A2%D7%94%20%D7%9C-Demo%20Night%20%D7%A9%D7%9C%20FRONTLINE%20%D7%91-12.01" target="_blank" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>אישור הגעה בוואטסאפ</a>
-        <p class="alt">או בוואטסאפ למספר <bdi class="num">054-5647400</bdi></p>
       </div>
+      <form class="reg" data-show="form" hidden novalidate>
+        <div class="hp" aria-hidden="true"><label>אתר <input name="website" tabindex="-1" autocomplete="off"></label></div>
+        <div class="fld"><label for="f1">שם פרטי</label><input id="f1" name="FirstName" dir="auto" autocomplete="given-name" maxlength="80" required aria-describedby="e1"><p class="fe" id="e1"></p></div>
+        <div class="fld"><label for="f2">שם משפחה</label><input id="f2" name="LastName" dir="auto" autocomplete="family-name" maxlength="80" required aria-describedby="e2"><p class="fe" id="e2"></p></div>
+        <div class="fld wide"><label for="f3">אימייל</label><input id="f3" name="Email" type="email" dir="ltr" autocomplete="email" maxlength="120" required aria-describedby="e3"><p class="fe" id="e3"></p></div>
+        <div class="fld wide"><label for="f4">טלפון</label><input id="f4" name="Phone" type="tel" dir="ltr" inputmode="tel" autocomplete="tel" maxlength="20" required aria-describedby="e4"><p class="fe" id="e4"></p></div>
+        <div class="fld wide"><label for="f5">חברה / ארגון</label><input id="f5" name="Company" dir="auto" autocomplete="organization" maxlength="120" required aria-describedby="e5"><p class="fe" id="e5"></p></div>
+        <div class="wide">
+          <button class="btn" type="submit">שליחה</button>
+          <p class="why">הפרטים נדרשים לאישור הכניסה לבניין בלבד.</p>
+          <p class="send-err" role="alert" hidden>השליחה לא הצליחה. אפשר לנסות שוב, או <a href="https://wa.me/972545647400?text=%D7%94%D7%99%D7%99%2C%20%D7%90%D7%A0%D7%99%20%D7%A8%D7%95%D7%A6%D7%94%20%D7%9C%D7%90%D7%A9%D7%A8%20%D7%94%D7%92%D7%A2%D7%94%20%D7%9C-Demo%20Night%20%D7%A9%D7%9C%20FRONTLINE%20%D7%91-12.01" target="_blank" rel="noopener">לאשר הגעה בוואטסאפ</a>.</p>
+        </div>
+      </form>
+      <div class="done" data-show="sent" hidden tabindex="-1">
+        <p class="done-h">נרשמתם, תודה!</p>
+        <p>נתראה ביום שלישי, 12.01, ב-18:30. לא לשכוח תעודת זהות.</p>
+      </div>
+      <p data-show="closed" hidden>ההרשמה נסגרה ב-<bdi class="num">10.01</bdi>.</p>
+      <p class="alt">שאלות? <a href="https://wa.me/972545647400" target="_blank" rel="noopener">וואטסאפ <bdi class="num">054-5647400</bdi></a></p>
     </div>
   </section>
 
@@ -352,5 +398,65 @@ address strong { display: block; color: var(--paper); }
     <img src="../assets/img/mark.webp" width="440" height="404" alt="" loading="lazy">
   </footer>
 </main>
+<script>
+/* Registration. ENDPOINT is the Google Apps Script web app URL (ends in /exec). While it is empty the
+   page keeps the WhatsApp RSVP, which is also what shows without JavaScript. The page refuses after
+   the deadline, and the Apps Script refuses again on its side. Stored columns, in this order:
+   FirstName, LastName, Email, Phone, Company, Timestamp. */
+(() => {
+  const ENDPOINT = "";
+  const CLOSES = Date.parse("2027-01-10T23:59:59+02:00");
+  const box = document.querySelector(".rsvp");
+  const form = box.querySelector("form");
+  const show = (state) => {
+    box.dataset.state = state;
+    box.querySelectorAll("[data-show]").forEach((el) => { el.hidden = !el.dataset.show.split(" ").includes(state); });
+    document.querySelector(".hero .btn").firstChild.textContent =
+      state === "closed" ? "ההרשמה נסגרה" : state === "wa" ? "לאישור הגעה" : "להרשמה";
+  };
+  if (Date.now() > CLOSES) return show("closed");
+  if (!ENDPOINT) return;
+  show("form");
+
+  const btn = form.querySelector("button");
+  const err = form.querySelector(".send-err");
+  const fields = [...form.querySelectorAll("input[required]")];
+  const rules = {
+    Email: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) || "כתובת אימייל לא תקינה",
+    Phone: (v) => /^(\+?972|0)\d{8,9}$/.test(v.replace(/[\s().-]/g, "")) || "מספר טלפון לא תקין",
+  };
+  const validate = (input) => {
+    const v = input.value.trim();
+    const msg = !v ? "שדה חובה" : rules[input.name] ? rules[input.name](v) : true;
+    input.setAttribute("aria-invalid", msg !== true);
+    document.getElementById(input.getAttribute("aria-describedby")).textContent = msg === true ? "" : msg;
+    return msg === true;
+  };
+  fields.forEach((i) => i.addEventListener("blur", () => { if (i.value || i.hasAttribute("aria-invalid")) validate(i); }));
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    err.hidden = true;
+    const bad = fields.filter((i) => !validate(i));
+    if (bad.length) return bad[0].focus();
+    if (Date.now() > CLOSES) return show("closed");
+    const body = new URLSearchParams();
+    ["FirstName", "LastName", "Email", "Phone", "Company", "website"].forEach((k) => body.append(k, form.elements[k].value.trim()));
+    btn.disabled = true;
+    btn.textContent = "שולחים...";
+    try {
+      const out = await (await fetch(ENDPOINT, { method: "POST", body })).json();
+      if (out.error === "closed") return show("closed");
+      if (!out.ok) throw new Error(out.error);
+      show("sent");
+      box.querySelector(".done").focus();
+    } catch {
+      err.hidden = false;
+      btn.disabled = false;
+      btn.textContent = "שליחה";
+    }
+  });
+})();
+</script>
 </body>
 </html>
