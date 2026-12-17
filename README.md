@@ -17,6 +17,7 @@ One static Hebrew (RTL) page: HTML, CSS and a little vanilla JS. No build step o
 | `assets/fonts/` | Self-hosted woff2 (IBM Plex Sans Hebrew 400/700, Karantina 700) and their OFL licences. |
 | `assets/img/` | The logo mark, the three step images, the student union and Reichman University logos (WebP; the two logos have a transparent background, cut from the files they came in, not redrawn), and the four team photos (`team-1-224.webp` to `team-4-336.webp`, see Team photos). |
 | `assets/og.png` | The 1200x630 share card. Source: `og/card.html`. |
+| `demo-night/` | The Demo Night page (`/frontline/demo-night/`, `noindex`): one self-contained `index.html` on the same tokens and fonts, the guest `.ics` without the price, `og.jpg` (share card, source `og/demo-night-card.html`), the lockup and watermark. Registration drops into its `.rsvp-body`; until then it is the WhatsApp RSVP button. |
 | `assets/logo-source.jpg` | The original logo file. |
 | `qa/` | Screenshots at 360/390/768/1280 px (first screen and full page, motion on, after a full scroll). Lighthouse JSON is kept locally, not committed. |
 

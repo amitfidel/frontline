@@ -1,2 +1,4 @@
 # Shell scripts must keep LF endings, or sh fails on Windows checkouts.
 *.sh text eol=lf
+# The calendar file must keep its CRLF line ends (RFC 5545), so git stores it byte for byte.
+*.ics -text

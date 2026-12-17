@@ -1,0 +1,49 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//FRONTLINE//Demo Night//HE
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VTIMEZONE
+TZID:Asia/Jerusalem
+BEGIN:STANDARD
+DTSTART:19701025T020000
+RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU
+TZOFFSETFROM:+0300
+TZOFFSETTO:+0200
+TZNAME:IST
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:19700327T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=FR;BYMONTHDAY=23,24,25,26,27,28,29
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0300
+TZNAME:IDT
+END:DAYLIGHT
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:b534305c-a667-5558-9fb6-e7832613a1f7@frontline
+DTSTAMP:20261216T152915Z
+DTSTART;TZID=Asia/Jerusalem:20270112T183000
+DTEND;TZID=Asia/Jerusalem:20270112T210000
+SUMMARY:FRONTLINE Demo Night\, ערב הצגת המיזמים
+LOCATION:משרדי Deloitte\, קומה 47\, מרכז עזריאלי\, דר
+ ך מנחם בגין 132\, תל אביב
+DESCRIPTION:18:30 קבלת פנים\n19:00 תחילת הצגת המיזמי
+ ם\n21:00 סיום משוער\n\nערב הסיום של מועדון הי
+ זמות החברתית FRONTLINE באגודת הסטודנטים של א
+ וניברסיטת רייכמן. צוותי הסטודנטים יציגו 
+ בפני חבר השופטים את המיזמים החברתיים שבנ
+ ו במהלך הסמסטר.\n\nאישור הגעה בוואטסאפ: 054-5
+ 647400\n\nיוגש כיבוד. מומלץ להגיע בתחבורה ציב
+ ורית\, יש חניה בתשלום. חובה להציג תעודת זה
+ ות בכניסה לבניין.\n\nחבר השופטים:\nיניב ריב
+ לין\, יזם ומשקיע\, לשעבר מנכ״ל Bird ישראל\nדב
+  קצוביץ\, שותף ב-Deloitte\, ראש תחום הערכות שוו
+ י בחטיבת הייעוץ\nעופר פלין\, מנכ״ל ושותף מ
+ ייסד\, Great Mindz\nד״ר עדי קול\, דיקנית הסטודנט
+ ים\, מנהלת אקסלרטור Up-Rise למיזמי אימפקט\n\nצ
+ וות FRONTLINE
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+END:VCALENDAR
