@@ -40,34 +40,38 @@
     const topicRow = fields.find(([k]) => k.startsWith("נושא"));
     const typeRow = fields.find(([k]) => k === "סוג מפגש");
     const recorded = w.status === "recorded";
+    const rich = recorded || !!w.headline; // the dark headline card; only a full recap also folds the rest away
     const title = w.speaker || (topicRow && topicRow[1]) || `שבוע ${w.n}`;
     // On a recorded week every row goes into the full summary; elsewhere the topic is its own line.
     // The meeting type is a small tag; a long one keeps its full text as a row too.
     const typeShort = typeRow && typeRow[1].length <= 24;
-    const rows = recorded ? fields : fields.filter((r) => r !== topicRow && (r !== typeRow || !typeShort));
+    const rows = recorded ? fields : fields.filter((r) => (rich || r !== topicRow) && (r !== typeRow || !typeShort));
     const dl = rows.length ? `<dl class="facts">${rows.map(([k, v]) => `<div><dt>${md(k)}</dt><dd>${md(v)}</dd></div>`).join("")}</dl>` : "";
     const id = `w${w.n}`;
     const typeTag = typeRow ? `<span class="tag">${md(typeShort ? typeRow[1] : typeRow[1].split(/[,.]/)[0])}</span>` : "";
 
     let inner = `<p class="wk-meta"><span class="wk-no">שבוע ${w.n}</span><time datetime="${iso(w.date)}">${esc(w.date)}</time>${STATUS[w.status] ? `<span class="st">${STATUS[w.status]}</span>` : ""}${typeTag}</p>
       <h2 id="${id}-h">${md(title)}</h2>`;
-    if (recorded) {
+    if (rich) {
       inner = `<div class="rec-head">${inner}
         ${w.headline ? `<p class="headline">${md(w.headline)}</p>` : ""}
         ${w.stats ? `<ul class="stats">${w.stats.map(([v, l]) => `<li><b>${md(v)}</b><span>${md(l)}</span></li>`).join("")}</ul>` : ""}
       </div>
       <div class="rec-body">
-        ${w.takeaways ? `<h3 class="mini">מסקנות</h3><ul class="cards">${w.takeaways.map((t) =>
+        ${w.summary ? `<p class="summary">${md(w.summary)}</p>` : ""}
+        ${w.fieldCards ? `<h3 class="mini">מה למדנו בשטח</h3><ul class="cards">${w.fieldCards.map((t) =>
+          `<li>${icon(t.icon)}<h4>${md(t.title)}</h4></li>`).join("")}</ul>` : ""}
+        ${w.takeaways ? `<h3 class="mini">${recorded ? "מסקנות" : "מהמפגש"}</h3><ul class="cards">${w.takeaways.map((t) =>
           `<li>${icon(t.icon)}<h4>${md(t.title)}</h4><p>${md(t.text)}</p></li>`).join("")}</ul>` : ""}
         ${w.quote ? `<figure class="feature"><blockquote><p>${md(w.quote)}</p></blockquote><figcaption>${md((w.speaker || "").split(",")[0])}</figcaption></figure>` : ""}
-        ${fold("הסיכום המלא", dl + (w.body || []).map(block).join(""))}
+        ${recorded ? fold("הסיכום המלא", dl + (w.body || []).map(block).join("")) : dl}
       </div>`;
     } else {
       if (w.speaker && topicRow) inner += `<p class="topic">${md(topicRow[1])}</p>`;
       if (w.lead) inner += `<p class="wk-lead">${md(w.lead)}</p>`;
       inner += dl;
     }
-    return `<li class="wk is-${esc(w.status)}" id="${id}" aria-labelledby="${id}-h">
+    return `<li class="wk is-${esc(w.status)}${rich ? " is-rich" : ""}" id="${id}" aria-labelledby="${id}-h">
   <span class="node" aria-hidden="true">${pad(w.n)}</span>
   <article class="wk-main">${inner}</article>
 </li>`;

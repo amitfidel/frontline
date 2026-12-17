@@ -181,8 +181,8 @@ main { padding-block: var(--s-6) var(--s-8); }
 .wk.is-upcoming h2 { font-size: 1.0625rem; font-weight: 700; color: var(--ink-2); }
 
 /* recorded: the recap card */
-.wk.is-recorded { padding-block: var(--s-3) var(--s-7); }
-.wk.is-recorded .wk-main { padding: 0; border-radius: var(--r); overflow: clip; border: 1.5px solid var(--hair); background: var(--paper); }
+.wk.is-rich { padding-block: var(--s-3) var(--s-7); }
+.wk.is-rich .wk-main { padding: 0; border-radius: var(--r); overflow: clip; border: 1.5px solid var(--hair); background: var(--paper); }
 .rec-head { padding: var(--s-5); background: var(--board); color: var(--sand); }
 .rec-head .wk-meta { color: var(--mute); }
 .rec-head .wk-meta time { color: var(--copper-glow); }
@@ -196,6 +196,11 @@ main { padding-block: var(--s-6) var(--s-8); }
 .stats span { display: block; margin-block-start: var(--s-1); color: var(--mute); font-size: 0.8125rem; line-height: 1.35; }
 @media (min-width: 40rem) { .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .rec-body { padding: var(--s-5); }
+.summary { font-size: 1.0625rem; line-height: 1.6; color: var(--ink); text-wrap: pretty; }
+.summary + .cards, .summary + .mini { margin-block-start: var(--s-4); }
+.rec-body > .facts { padding: var(--s-4); border-radius: 0.75rem; background: var(--sand); }
+.rec-body > .facts dd { color: var(--ink); }
+.rec-body > .cards + .mini, .rec-body > .cards + .cards { margin-block-start: var(--s-5); }
 .mini { font-size: var(--t-util); font-weight: 700; letter-spacing: 0.08em; color: var(--copper); }
 .cards { display: grid; gap: var(--s-3); margin-block-start: var(--s-3); }
 .cards li { display: grid; grid-template-columns: 2.5rem 1fr; align-items: center; column-gap: var(--s-3); padding: var(--s-4); border-radius: 0.75rem; background: var(--sand); }
