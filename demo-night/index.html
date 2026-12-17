@@ -571,9 +571,9 @@ address strong { display: block; color: var(--cream); font-size: var(--t-h3); }
       remember();
       show("sent");
       box.querySelector(".done").focus();
-      // One second of "ההרשמה התקבלה בהצלחה", then on to Bit (on phones the link opens the Bit app). A same-tab
+      // Two seconds of "ההרשמה התקבלה בהצלחה", then on to Bit (on phones the link opens the Bit app). A same-tab
       // navigation, so no popup blocker stops it; the button stays on the page in case it does not open.
-      setTimeout(() => { location.href = box.querySelector(".pay").href; }, 1000);
+      setTimeout(() => { location.href = box.querySelector(".pay").href; }, 2000);
     } catch {
       err.hidden = false;
       btn.disabled = false;
