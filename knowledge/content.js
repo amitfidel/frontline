@@ -7,7 +7,7 @@
  *   n          week number (also its chip and its anchor: #w5)
  *   date       as shown, dd.mm.yyyy
  *   speaker    the card title. Leave it out for a week with no guest yet: the topic becomes the title.
- *   status     "recorded" (full recap, dark card) | "not-recorded" | "volunteer" | "upcoming" (muted)
+ *   status     "recorded" (full recap, dark card) | "past" | "volunteer" | "upcoming" (muted)
  *   fields     [[label, text], ...]. A label starting with נושא is shown as the week's topic line,
  *              "סוג מפגש" as a small tag, the rest as rows (inside the full summary on a recorded week).
  *   lead       one highlighted line (optional), e.g. a volunteering week
@@ -25,11 +25,11 @@
  * An item is `text`, or [`text`, [sub items]], or [`text`, [sub items], "steps" | "check"] for a styled sub list.
  */
 window.KNOWLEDGE = {
-  intro: `סמסטר א' 2026-27. כל מפגש לפי סדר הסילבוס: מי הגיע, על מה דיברנו, ומה כדאי לקחת ממנו למיזם שלכם. מפגשים 5 ו-6 הוקלטו ומסוכמים כאן במלואם. מפגשים 1 עד 4 לא הוקלטו, ולכן מופיעים רק הנושא והמשימה. מפגשים 7 עד 10 עוד לפנינו.`,
+  intro: `סמסטר א' 2026-27. כל מפגש לפי סדר הסילבוס: מי הגיע, על מה דיברנו, ומה כדאי לקחת ממנו למיזם שלכם. מפגשים 7 עד 10 עוד לפנינו.`,
 
   weeks: [
     {
-      n: 1, date: `10.11.2026`, speaker: `אלון, מנכ"ל אלון ואלה`, status: `not-recorded`,
+      n: 1, date: `10.11.2026`, speaker: `אלון, מנכ"ל אלון ואלה`, status: `past`,
       fields: [
         [`נושא`, `מבעיה כואבת להקמת מיזם וצוות`],
         [`סוג מפגש`, `קמפוס, מפגש פתיחה`],
@@ -37,10 +37,10 @@ window.KNOWLEDGE = {
       ],
     },
     {
-      n: 2, date: `17.11.2026`, speaker: `עומר טולצ'ינסקי, הגל שלי`, status: `not-recorded`,
+      n: 2, date: `17.11.2026`, speaker: `עומר טולצ'ינסקי, הגל שלי`, status: `past`,
       fields: [
         [`נושא`, `שותפות, מנהיגות ותרבות ארגונית`],
-        [`סוג מפגש`, `שטח`],
+        [`סוג מפגש`, `בשטח`],
         [`משימת השבוע`, `הצגה כללית של לוח הזמנים של הפרויקטים ומשימה ראשונה: הצגת בנק הבעיות ובחירת כיוון לפתרון.`],
       ],
     },
@@ -48,14 +48,15 @@ window.KNOWLEDGE = {
       n: 3, date: `24.11.2026`, speaker: `אלון ואלה`, status: `volunteer`,
       lead: `שבוע התנדבות: התנדבנו פיזית אצל אלון ואלה`,
       fields: [
+        [`סוג מפגש`, `בשטח`],
         [`משימת השבוע`, `הצגת בנק הבעיות בחברה הישראלית על בירה לפני מפגש ההתנדבות. משימה לשבוע הבא: ולידציה ראשונית לבעיה, והגשת שתי נקודות מהשיחות בשטח ככיוון לפתרון.`],
       ],
     },
     {
-      n: 4, date: `01.12.2026`, speaker: `יקיר שגב, המרחב החברתי`, status: `not-recorded`,
+      n: 4, date: `01.12.2026`, speaker: `יקיר שגב, המרחב החברתי`, status: `past`,
       fields: [
         [`נושא`, `אופטימיזציה לוגיסטית ורזון תפעולי (Lean)`],
-        [`סוג מפגש`, `שטח`],
+        [`סוג מפגש`, `בשטח`],
         [`משימת השבוע`, `התכנסות לצוותים עד שבוע הבעיה, עם רעיונות ראשונים לפתרון.`],
       ],
     },
@@ -139,7 +140,7 @@ window.KNOWLEDGE = {
       n: 6, date: `15.12.2026`, speaker: `ניר הכהן, מנכ"ל עמותת אתגרים`, status: `recorded`,
       fields: [
         [`נושא`, `הטמעה שוויונית: מפגש ישיר עם משתמשי הקצה`],
-        [`סוג מפגש`, `שטח, בית שניאור בפארק הירקון. קודם השתתפנו בפעילות רכיבה של אתגרים, ואחר כך שיחה עם המנכ"ל.`],
+        [`סוג מפגש`, `בשטח`],
         [`על הדובר`, `ניר הכהן, תת-אלוף במילואים. הצטרף לאתגרים כשהעמותה הייתה כבר בת 25 בערך. בלשונו: "אני לא יזם בנשמתי".`],
         [`משימת השבוע`, `אישור הבעיה והמיזם לכל צוות, ופתרון ראשוני.`],
       ],

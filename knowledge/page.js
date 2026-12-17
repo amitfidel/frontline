@@ -13,7 +13,7 @@
   const pad = (n) => String(n).padStart(2, "0");
   const iso = (d) => { const [dd, mm, yy] = d.split("."); return `${yy}-${mm}-${dd}`; };
   const icon = (name) => `<svg class="ic" aria-hidden="true"><use href="#i-${esc(name)}"/></svg>`;
-  const STATUS = { recorded: "סיכום מלא", "not-recorded": "לא הוקלט", volunteer: "התנדבות", upcoming: "עוד לפנינו" };
+  const STATUS = { recorded: "סיכום מלא", volunteer: "התנדבות", upcoming: "עוד לפנינו" };
 
   // ---- the full summary blocks (folded) ----
   const item = (it) => {
@@ -49,7 +49,7 @@
     const id = `w${w.n}`;
     const typeTag = typeRow ? `<span class="tag">${md(typeShort ? typeRow[1] : typeRow[1].split(/[,.]/)[0])}</span>` : "";
 
-    let inner = `<p class="wk-meta"><span class="wk-no">שבוע ${w.n}</span><time datetime="${iso(w.date)}">${esc(w.date)}</time><span class="st">${STATUS[w.status] || ""}</span>${typeTag}</p>
+    let inner = `<p class="wk-meta"><span class="wk-no">שבוע ${w.n}</span><time datetime="${iso(w.date)}">${esc(w.date)}</time>${STATUS[w.status] ? `<span class="st">${STATUS[w.status]}</span>` : ""}${typeTag}</p>
       <h2 id="${id}-h">${md(title)}</h2>`;
     if (recorded) {
       inner = `<div class="rec-head">${inner}
@@ -145,7 +145,7 @@
   // ---- the navigator: one chip per week, then the two sections ----
   const row = nav.querySelector(".chips");
   const chips = weeks.map((w) =>
-    `<a class="chip is-${esc(w.status)}" href="#w${w.n}" aria-label="שבוע ${w.n}, ${STATUS[w.status] || ""}">${w.n}</a>`);
+    `<a class="chip is-${esc(w.status)}" href="#w${w.n}" aria-label="שבוע ${w.n}${STATUS[w.status] ? ", " + STATUS[w.status] : ""}">${w.n}</a>`);
   if (K.ideas) chips.push(`<a class="chip is-sec" href="#ideas">בנק רעיונות</a>`);
   if (P) chips.push(`<a class="chip is-sec" href="#prep">הכנה לערב הסיום</a>`);
   row.innerHTML = chips.join("");
