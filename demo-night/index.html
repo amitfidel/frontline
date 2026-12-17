@@ -247,6 +247,7 @@ address strong { display: block; color: var(--cream); font-size: var(--t-h3); }
 .rsvp .alt a, .send-err a { color: var(--orange-text); font-weight: 700; text-underline-offset: 0.2em; }
 .reg { display: grid; gap: var(--s-4); text-align: start; margin: var(--s-2) auto 0; max-inline-size: 36rem; }
 .fld label { display: block; margin-block-end: var(--s-1); font-size: var(--t-sm); font-weight: 700; }
+.rsvp .hint { margin: calc(-1 * var(--s-1)) 0 var(--s-2); font-size: var(--t-util); color: var(--ink-2); }
 .fld input {
   inline-size: 100%; min-block-size: 3.125rem; padding: var(--s-2) var(--s-4);
   border: 1.5px solid rgb(21 16 12 / 0.18); border-radius: 0.875rem; background: #F7F3EA; color: var(--ink);
@@ -416,14 +417,14 @@ address strong { display: block; color: var(--cream); font-size: var(--t-h3); }
       </div>
       <form class="reg" data-show="form" hidden novalidate>
         <div class="hp" aria-hidden="true"><label>אתר <input name="website" tabindex="-1" autocomplete="off"></label></div>
-        <div class="fld"><label for="f1">שם פרטי</label><input id="f1" name="FirstName" dir="auto" autocomplete="given-name" maxlength="80" required aria-describedby="e1"><p class="fe" id="e1"></p></div>
-        <div class="fld"><label for="f2">שם משפחה</label><input id="f2" name="LastName" dir="auto" autocomplete="family-name" maxlength="80" required aria-describedby="e2"><p class="fe" id="e2"></p></div>
-        <div class="fld wide"><label for="f3">אימייל</label><input id="f3" name="Email" type="email" dir="ltr" autocomplete="email" maxlength="120" required aria-describedby="e3"><p class="fe" id="e3"></p></div>
-        <div class="fld wide"><label for="f4">טלפון</label><input id="f4" name="Phone" type="tel" dir="ltr" inputmode="tel" autocomplete="tel" maxlength="20" required aria-describedby="e4"><p class="fe" id="e4"></p></div>
-        <div class="fld wide"><label for="f5">חברה / ארגון</label><input id="f5" name="Company" dir="auto" autocomplete="organization" maxlength="120" required aria-describedby="e5"><p class="fe" id="e5"></p></div>
+        <div class="fld"><label for="f1">שם פרטי</label><input id="f1" name="FirstName" dir="auto" autocomplete="given-name" maxlength="80" required aria-describedby="e1" data-err="e1"><p class="fe" id="e1"></p></div>
+        <div class="fld"><label for="f2">שם משפחה</label><input id="f2" name="LastName" dir="auto" autocomplete="family-name" maxlength="80" required aria-describedby="e2" data-err="e2"><p class="fe" id="e2"></p></div>
+        <div class="fld wide"><label for="f3">Email</label><input id="f3" name="Email" type="email" dir="ltr" autocomplete="email" maxlength="120" required aria-describedby="e3" data-err="e3"><p class="fe" id="e3"></p></div>
+        <div class="fld wide"><label for="f4">מספר טלפון</label><input id="f4" name="Phone" type="tel" dir="ltr" inputmode="tel" autocomplete="tel" maxlength="20" required aria-describedby="e4" data-err="e4"><p class="fe" id="e4"></p></div>
+        <div class="fld wide"><label for="f5">הקשר שלי לאירוע</label><p class="hint" id="h5">למשל: משפחה של משתתף/ת, חבר/ה, תעשייה</p><input id="f5" name="Connection" dir="auto" autocomplete="off" maxlength="120" required aria-describedby="h5 e5" data-err="e5"><p class="fe" id="e5"></p></div>
         <div class="wide">
           <button class="btn" type="submit">שליחה</button>
-          <p class="why">הפרטים נדרשים לאישור הכניסה לבניין בלבד.</p>
+          <p class="why">הפרטים משמשים לאישור הכניסה לבניין ולתיאום הערב בלבד.</p>
           <p class="send-err" role="alert" hidden>השליחה לא הצליחה. אפשר לנסות שוב, או <a href="https://wa.me/972545647400?text=%D7%94%D7%99%D7%99%2C%20%D7%90%D7%A0%D7%99%20%D7%A8%D7%95%D7%A6%D7%94%20%D7%9C%D7%90%D7%A9%D7%A8%20%D7%94%D7%92%D7%A2%D7%94%20%D7%9C-FRONT%20STAGE%20%D7%A9%D7%9C%20FRONTLINE%20%D7%91-12.01" target="_blank" rel="noopener">לאשר הגעה בוואטסאפ</a>.</p>
         </div>
       </form>
@@ -444,12 +445,12 @@ address strong { display: block; color: var(--cream); font-size: var(--t-h3); }
 </main>
 <script>
 /* Registration posts to a Google Form owned by the club: GFORM is its formResponse URL and ENTRY maps each
-   field to the form's entry id, questions in this order: FirstName, LastName, Email, Phone, Company.
+   field to the form's entry id, in the form's order: שם פרטי, שם משפחה, Email, מספר טלפון, הקשר שלי לאירוע.
    Until all of it is filled the page keeps the WhatsApp RSVP, which is also what shows without JavaScript.
    The page refuses after the deadline (close the Google Form then too). */
 (() => {
-  const GFORM = "";
-  const ENTRY = { FirstName: "", LastName: "", Email: "", Phone: "", Company: "" };
+  const GFORM = "https://docs.google.com/forms/d/e/1FAIpQLSf3v1F4GwsoQuv26zfS-yY2iEsh7Bi260PlrsM-tjHhBcgNng/formResponse";
+  const ENTRY = { FirstName: "648101230", LastName: "2096839383", Email: "378909704", Phone: "113778875", Connection: "218334899" };
   const ENDPOINT = GFORM && Object.values(ENTRY).every(Boolean) ? GFORM : "";
   const CLOSES = Date.parse("2027-01-10T23:59:59+02:00");
   const box = document.querySelector(".rsvp");
@@ -475,7 +476,7 @@ address strong { display: block; color: var(--cream); font-size: var(--t-h3); }
     const v = input.value.trim();
     const msg = !v ? "שדה חובה" : rules[input.name] ? rules[input.name](v) : true;
     input.setAttribute("aria-invalid", msg !== true);
-    document.getElementById(input.getAttribute("aria-describedby")).textContent = msg === true ? "" : msg;
+    document.getElementById(input.dataset.err).textContent = msg === true ? "" : msg;
     return msg === true;
   };
   fields.forEach((i) => i.addEventListener("blur", () => { if (i.value || i.hasAttribute("aria-invalid")) validate(i); }));
