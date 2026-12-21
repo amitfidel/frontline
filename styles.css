@@ -505,6 +505,7 @@ h2.display::after {
 .knowledge-title { font: 700 clamp(2rem, 1.6rem + 1.8vw, 2.75rem) / 1 var(--f-display); color: var(--rust); }
 .knowledge-sub { color: var(--ink-2); font-size: var(--t-sm); line-height: 1.45; }
 .knowledge-arrow { flex: none; display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; border-radius: 50%; background: var(--rust); color: var(--paper); font-weight: 700; }
+.knowledge-link-next { margin-block-start: var(--s-4); }
 .knowledge-link:hover { background: rgb(138 39 36 / 0.05); }
 .knowledge-link:hover .knowledge-arrow { background: var(--rust-deep); }
 
