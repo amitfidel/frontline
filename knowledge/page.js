@@ -13,6 +13,12 @@
   const pad = (n) => String(n).padStart(2, "0");
   const iso = (d) => { const [dd, mm, yy] = d.split("."); return `${yy}-${mm}-${dd}`; };
   const icon = (name) => `<svg class="ic" aria-hidden="true"><use href="#i-${esc(name)}"/></svg>`;
+  // A range ("110 עד 120") gets its own tile style: one line, the connecting word set smaller. The words do not change.
+  const stat = ([v, l]) => {
+    const range = /\d עד \d/.test(v);
+    const value = range ? md(v).replace(" עד ", " <small>עד</small> ") : md(v);
+    return `<li${range ? ' class="is-range"' : ""}><b>${value}</b><span>${md(l)}</span></li>`;
+  };
   const STATUS = { recorded: "סיכום מלא", volunteer: "התנדבות", upcoming: "עוד לפנינו" };
 
   // ---- the full summary blocks (folded) ----
@@ -55,7 +61,7 @@
     if (rich) {
       inner = `<div class="rec-head">${inner}
         ${w.headline ? `<p class="headline">${md(w.headline)}</p>` : ""}
-        ${w.stats ? `<ul class="stats">${w.stats.map(([v, l]) => `<li><b>${md(v)}</b><span>${md(l)}</span></li>`).join("")}</ul>` : ""}
+        ${w.stats ? `<ul class="stats">${w.stats.map(stat).join("")}</ul>` : ""}
       </div>
       <div class="rec-body">
         ${w.summary ? `<p class="summary">${md(w.summary)}</p>` : ""}
