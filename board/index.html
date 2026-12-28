@@ -317,6 +317,8 @@ h3.bring.mine{color:var(--accent-text)}
 .card.link{display:flex;gap:var(--s3);align-items:center;width:100%;text-align:start;min-height:56px}
 .card.link>span:last-child{margin-inline-start:auto;color:var(--ink-3);font-size:var(--t4)}
 /* a pasted plan, before it is added */
+.fields>*,.prow>*{min-width:0}
+.fields .tiny,.prow,.fields textarea{overflow-wrap:anywhere}
 .prow{border:1px solid var(--line);border-radius:var(--r1);padding:var(--s2) var(--s3);display:grid;gap:var(--s2)}
 .prow.unclear{border-color:var(--warn)}
 .prow.off{opacity:.55}
@@ -801,8 +803,8 @@ const CATEGORIES = ['אוכל וכיבוד','שתייה וקפה', 'אלכוהו
 const TABS = [['home', '▦', 'השבוע'], ['forward', '↗', 'קדימה'], ['map', '▣', 'מפת השבועות'], ['budget', '◇', 'תקציב'], ['members', '✓', 'רשומים'], ['lecturers', '▤', 'מרצים'], ['manage', '⚙\uFE0E', 'ניהול']];
 
 /* ===================== state ===================== */
-const PAGE_VERSION = '1.3.4';
-const KEY = { token: 'fl.token', me: 'fl.me', cache: 'fl.cache', queue: 'fl.queue' };
+const PAGE_VERSION = '1.3.5';
+const KEY = { token: 'fl.token', me: 'fl.me', cache: 'fl.cache', queue: 'fl.queue', win: 'fl.window' };
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
@@ -813,7 +815,8 @@ const S = {
   queue: [], failed: [], conflicts: [], route: { name: 'home' }, open: {}, drafts: {}, errors: {}, sheet: null, toast: null, moved: {},
   sending: false, waiting: false, online: navigator.onLine !== false, loadError: '', saved: false, acks: 0, log: null,
   began: {}, where: {}, removed: {}, ask: false, session: 0, opener: null,
-  edits: {}, sessions: {}, savedAt: {}, parked: {}, verify: [], busy: 0, busyOut: false, checking: 0, synced: 0, pulling: false, existed: {}, fix: {}, howto: null, paste: null, reveal: null
+  edits: {}, sessions: {}, savedAt: {}, parked: {}, verify: [], busy: 0, busyOut: false, checking: 0, synced: 0, pulling: false, existed: {}, fix: {}, howto: null, paste: null, reveal: null,
+  mine: false, elsewhere: false
 };
 let V = null;
 
@@ -853,6 +856,16 @@ function blankRow(table, id) {
 function applyOp(T, op) {
   const list = T[op.table];
   const find = id => list && list.findIndex(r => r.id === id);
+  /* an undo on its way shows what it puts back, so that the next edit starts from there */
+  if (op.action === 'undo') {
+    const b = op.back, row = b && b.value !== undefined && list && list.find(r => r.id === b.id);
+    if (b && b.marks && list) b.marks.forEach(m => {
+      const i = find(m.id);
+      if (i >= 0 && !list[i].deleted && list[i].state === b.state) list[i] = Object.assign({}, m.was || Object.assign({}, list[i], { state: 'unknown', deleted: true }), { _pending: !op.acked });
+    });
+    else if (row && same(row[b.field], b.left)) applyOp(T, { action: 'set', table: op.table, id: b.id, field: b.field, value: b.value, expect: b.left, me: op.me, acked: op.acked });
+    return;
+  }
   const put = (i, patch) => { list[i] = Object.assign({}, list[i], patch, { _pending: !op.acked }); };
   if (op.action === 'set' && list) {
     let i = find(op.id);
@@ -1027,6 +1040,103 @@ const typeChip = w => weekType(w) ? h('span', { class: 'chip type-' + weekType(w
 const pend = row => row && row._pending ? h('span', { class: 'pend' }, 'עוד לא נשמר') : null;
 const toggle = k => () => { S.open[k] = !S.open[k]; if (S.open[k]) used(k.indexOf('sec_') === 0 ? 'open.section' : 'open.' + k.split(':')[0]); render(); };
 
+/* ===================== one window at a time ===================== */
+/* The browser and the installed app may share one storage, and two windows over it overwrite each other's waiting
+   words. So one window writes. The browser itself holds the lock: closing or crashing lets go of it, and "continue
+   here" takes it from a window that is still open, also a frozen one. The stamp is the same thing, readable at once. */
+const LOCK = 'fl.window', WIN = rnd();
+const locks = () => navigator.locks;
+const owner = () => { const there = store.get(KEY.win); return !there || there === WIN; };
+const here = () => S.mine && owner();
+let entering = null, lined = false;
+function hold() {
+  become();
+  return new Promise(() => {});
+}
+/* waits in line: the lock comes by itself when the other window closes, but not to a window nobody is looking at */
+function lineUp() {
+  if (lined || !locks()) return;
+  lined = true;
+  locks().request(LOCK, () => { lined = false; return hidden() ? null : hold(); }).catch(e => { lined = false; letGo(e); });
+}
+/* taken by another window; any other refusal means that this browser has no locks to give */
+const letGo = e => { if (e && e.name === 'AbortError') lost(); else if (!S.mine) become(); };
+function enter() {
+  if (!locks()) return become();
+  /* a page that was only reloaded gets the lock within this time */
+  entering = setTimeout(() => { if (!S.mine) lost(); }, 800);
+  lineUp();
+}
+function takeOver() {
+  if (!locks()) return become();
+  clearTimeout(entering);
+  entering = setTimeout(() => { if (!S.mine) become(); }, 1500);
+  locks().request(LOCK, { steal: true }, hold).catch(letGo);
+}
+function lost() {
+  clearTimeout(entering);
+  S.mine = false;
+  S.elsewhere = true;
+  hideToast();
+  held = owed = false;
+  if (wake) wake();
+  render();
+  if (!hidden()) lineUp();
+}
+function become() {
+  if (here()) return;
+  clearTimeout(entering);
+  if (!store.set(KEY.win, WIN)) store.del(KEY.win);
+  const back = S.elsewhere;
+  S.mine = true;
+  S.elsewhere = false;
+  fromDisk(true);
+  /* written here while another window held the storage */
+  S.queue.concat(S.failed, S.conflicts).forEach(o => { if (!onPhone(o)) diskPut(o); });
+  if (back) {
+    const token = store.get(KEY.token);
+    if (S.token && !token && store.get(KEY.win) === WIN) return signedOut(false);
+    if (token && token !== S.token) { S.session++; S.token = token; S.me = store.get(KEY.me) || ''; S.people = null; S.peopleBusy = false; }
+    /* the board as the other window left it: without a network there is no newer one */
+    if (token) { S.snap = store.get(KEY.cache) || S.snap; S.rev = undefined; }
+  }
+  foreign();
+  flushEdits(false);
+  render();
+  if (S.token) begin();
+  /* a last word the other window was writing at that very moment */
+  if (back) setTimeout(() => { if (here()) { fromDisk(); render(true); pump(); } }, 1200);
+}
+/* the waiting changes as the phone has them. What only this window's memory holds stays; all: also what it knew by heart is read again */
+function fromDisk(all) {
+  const q = store.get(KEY.queue) || {}, known = {};
+  const before = S.queue.concat(S.failed, S.conflicts);
+  if (!all) before.forEach(o => { known[o.op_id] = o; });
+  /* a confirmation still waiting from the earlier version means nothing now; sessions of typed fields do not outlive the page */
+  const kept = Object.keys(q).filter(k => q[k].field !== 'unconfirmed').map(k => {
+    if (known[k]) return known[k];
+    delete q[k].fresh;
+    delete q[k].sid;
+    return q[k];
+  }).concat(before.filter(o => !q[o.op_id] && !(all && onPhone(o)))).sort((a, b) => a.seq - b.seq);
+  S.queue = kept.filter(o => !o.stuck);
+  S.failed = kept.filter(o => o.stuck === 'failed');
+  S.conflicts = kept.filter(o => o.stuck === 'conflict');
+}
+/* what another manager wrote on this phone is not sent in the name of whoever is signed in now */
+function foreign() {
+  S.queue.filter(o => o.me && S.me && o.me !== S.me).forEach(o => { S.queue.splice(S.queue.indexOf(o), 1); o.error = 'נכתב כשמנהל אחר היה מחובר'; o.stuck = 'failed'; S.failed.push(o); diskPut(o); });
+}
+/* what is held only here: the other window does not have it */
+const onlyHere = () => S.queue.concat(S.failed, S.conflicts).filter(o => !onPhone(o)).length + dirtyKeys().length + Object.keys(S.parked).length + (newKeys().length ? 1 : 0);
+function elsewhereScreen() {
+  const n = onlyHere();
+  return h('main', {}, h('div', { class: 'wrap' }, card(null, h('h1', {}, 'הלוח פתוח בחלון אחר'),
+    h('p', {}, 'כדי ששינויים לא יאבדו, עובדים בחלון אחד בכל פעם.'),
+    n ? h('p', { class: 'warnbox', role: 'status' }, 'בחלון הזה יש דברים שעוד לא נשלחו: ' + n + '. לא לסגור אותו. הם יחכו כאן עד שתמשיכו ממנו.') : null,
+    h('div', { class: 'actions', style: 'margin-top:12px' }, btn('להמשיך כאן', takeOver, 'primary', { 'data-k': 'take' })))));
+}
+
 /* ===================== writes ===================== */
 function persistable(op) {
   if (op.action === 'mark_all') return true;
@@ -1037,6 +1147,7 @@ function persistable(op) {
 }
 function diskPut(op) {
   if (!persistable(op)) return;
+  if (!here()) { op.disk = false; return; }
   const q = store.get(KEY.queue) || {};
   op.disk = true;
   q[op.op_id] = op;
@@ -1046,6 +1157,7 @@ const onPhone = op => persistable(op) && op.disk !== false;
 /* true while closing the page would lose something */
 const atRisk = () => S.queue.concat(S.failed, S.conflicts).some(op => !onPhone(op)) || dirtyKeys().length > 0 || Object.keys(S.parked).length > 0;
 function diskDel(op) {
+  if (!here()) return;
   const q = store.get(KEY.queue) || {};
   delete q[op.op_id];
   store.set(KEY.queue, q);
@@ -1096,7 +1208,7 @@ function setField(table, id, field, value, quiet, expect) {
   const current = row && !gone && row[field] !== undefined ? row[field] : emptyOf(type);
   const hasProblem = row && row.problems && row.problems.some(p => p.field === field);
   if (same(current, value) && !hasProblem) { render(); return; }
-  enqueue({ action: 'set', table: table, id: id, field: field, value: value, expect: expect !== undefined ? expect : current, quiet: quiet });
+  enqueue({ action: 'set', table: table, id: id, field: field, value: value, expect: expect !== undefined ? expect : current, quiet: quiet, unreadable: hasProblem || undefined });
 }
 const addRow = (table, row, quiet) => enqueue({ action: 'add', table: table, row: row, quiet: quiet });
 /* what this page removed itself is never reported as removed by someone else */
@@ -1124,10 +1236,10 @@ function nextNumber(op) {
 }
 
 async function pump() {
-  if (S.sending || !S.token) return;
+  if (S.sending || !S.token || !here()) return;
   S.sending = true;
   let tries = 0, sent = 0;
-  while (S.queue.length && S.token) {
+  while (S.queue.length && S.token && here()) {
     const op = S.queue[0];
     if (op.fresh) { delete op.fresh; diskPut(op); }
     paintSync();
@@ -1136,6 +1248,8 @@ async function pump() {
     try { res = await call(req); } catch (e) { res = null; }
     /* signed out or in again while it was on its way: send it again as whoever is here now */
     if (req.token !== S.token) continue;
+    /* another window took over meanwhile: it has this one on the phone and sends it with the same id */
+    if (!here() || S.queue[0] !== op) continue;
     const code = res && !res.ok ? res.error && res.error.code : '';
     if (!res || code === 'busy' || code === 'server_error') {
       S.waiting = res ? 'sheet' : 'net';
@@ -1222,9 +1336,10 @@ function acked(op, res) {
   const was = op.table === 'weeks' && res.row && S.snap ? (S.snap.tables.weeks.find(w => w.id === res.row.id) || {}).date : '';
   if (res.row && !priv) { if (S.snap) replaceRow(S.snap.tables, op.table, res.row); }
   else if (res.row && op.action === 'undo' && !op.priv) { if (S.snap) replaceRow(S.snap.tables, op.table, res.row); }
-  else if (priv && S.people && op.action !== 'undo') {
-    const T = Object.assign({ weeks: S.snap.tables.weeks }, S.people);
+  else if (priv && S.people && (op.action !== 'undo' || op.back)) {
+    const T = Object.assign({ weeks: S.snap.tables.weeks }, S.people), before = S.people.attendance.slice();
     applyOp(T, op);
+    if (op.action === 'mark_all') op.marks = T.attendance.filter(r => before.indexOf(r) < 0).map(r => ({ id: r.id, was: before.find(x => x.id === r.id) || null }));
     PRIVATE.forEach(n => { S.people[n] = T[n]; });
   } else if (!priv && S.snap && op.action !== 'undo') applyOp(S.snap.tables, op);
   if ((priv || op.priv) && S.people) setTimeout(loadPeople, 0);
@@ -1240,8 +1355,8 @@ function acked(op, res) {
     if (op.quiet || !res.log_id) return;
     const word = op.action === 'delete' ? 'נמחק' : op.action === 'mark_all' ? 'סומנו ' + res.changed + ' רשומים' : 'נשמר';
     showToast(word, 'ביטול', () => {
-      undo(res.log_id, priv, op.table);
-      if (op.also && op.also.logId) undo(op.also.logId, true, op.also.table);
+      undo(res.log_id, priv, op.table, backOf(op));
+      if (op.also && op.also.logId) undo(op.also.logId, true, op.also.table, backOf(op.also));
     });
   };
   const parents = parentsOf(op);
@@ -1254,7 +1369,15 @@ function acked(op, res) {
     else settle();
   } else settle();
 }
-function undo(logId, priv, table) { hideToast(); enqueue({ action: 'undo', log_id: logId, priv: priv, table: table }); }
+/* back: what it takes back, for the screen. One value: {id, field, value to put back, value it left}, without a value when that
+   is not known here. A "mark all": the marks it made and what was there before them */
+function undo(logId, priv, table, back) { hideToast(); enqueue({ action: 'undo', log_id: logId, priv: priv, table: table, back: back }); }
+function backOf(op) {
+  if (op.action === 'undo') return undefined;
+  if (op.action === 'mark_all') return op.marks && { marks: op.marks, state: op.state };
+  if (op.action !== 'set') return { id: op.action === 'add' ? op.row.id : op.id, field: op.action === 'contacted' ? 'last_contact_note' : 'deleted', adds: op.action === 'add' };
+  return op.unreadable ? { id: op.id, field: op.field } : { id: op.id, field: op.field, value: op.expect, left: op.value };
+}
 /* private writes answer without the row, so read it back */
 async function stillThere(op) {
   const session = S.session;
@@ -1268,9 +1391,16 @@ function needsAnswer() {
   if ((S.sheet && S.sheet.kind !== 'conflict') || typing()) S.ask = true;
   else S.sheet = { kind: 'conflict' };
 }
+/* one question per field: what was written after it on the same field joins it */
+function newest(op) {
+  const later = S.queue.filter(o => o.action === 'set' && o.table === op.table && o.id === op.id && o.field === op.field);
+  later.forEach(o => { op.value = o.value; delete op.undoing; S.queue.splice(S.queue.indexOf(o), 1); diskDel(o); });
+}
 function gone(op, saved, row) {
   used('fail.conflict');
-  op.gone = { saved: saved, expect: row ? row[op.field] : op.expect };
+  /* what the row holds now may be someone's words: they are compared to what was seen here, and asked about */
+  if (!saved) newest(op);
+  op.gone = { saved: saved, expect: op.expect };
   op.stuck = 'conflict';
   S.conflicts.push(op);
   diskPut(op);
@@ -1280,9 +1410,14 @@ function gone(op, saved, row) {
 }
 function conflicted(op, error) {
   used('fail.conflict');
+  /* the undo of one value met a later change: from here it is a plain change back to it, asked about like any other */
+  if (op.action === 'undo' && op.back && op.back.value !== undefined) {
+    const b = op.back;
+    diskDel(op);
+    op = { action: 'set', table: op.table, id: b.id, field: b.field, value: b.value, expect: b.left, undoing: true, op_id: opId(), me: op.me, seq: op.seq };
+  }
   if (op.action === 'set') {
-    const later = S.queue.filter(o => o.action === 'set' && o.table === op.table && o.id === op.id && o.field === op.field);
-    later.forEach(o => { op.value = o.value; S.queue.splice(S.queue.indexOf(o), 1); diskDel(o); });
+    newest(op);
     if (error.row && S.snap && PRIVATE.indexOf(op.table) < 0) replaceRow(S.snap.tables, op.table, error.row);
     else if (PRIVATE.indexOf(op.table) >= 0 && S.people) loadPeople();
     if (op.table === 'meetings' && op.field === 'skip') return mergeSkip(op, String(error.current || ''));
@@ -1290,6 +1425,7 @@ function conflicted(op, error) {
     if (PRIVATE.indexOf(op.table) < 0 && same(op.value, error.current)) return diskDel(op);
   }
   op.current = error.current;
+  op.now = op.action === 'undo' && error.row || undefined;
   op.stuck = 'conflict';
   /* one question per field: the newest value typed is the one offered */
   if (op.action === 'set') S.conflicts.filter(c => c.action === 'set' && c.table === op.table && c.id === op.id && c.field === op.field).forEach(c => dismiss(S.conflicts, c));
@@ -1297,7 +1433,31 @@ function conflicted(op, error) {
   diskPut(op);
   /* a private row's refusal carries no value: it is read first, and asked about only if it differs */
   if (op.action === 'set' && PRIVATE.indexOf(op.table) >= 0) return readCurrent(op);
+  if (op.action === 'undo' && !op.now) seeRow(op);
   needsAnswer();
+}
+/* the whole row an undo would touch, as the sheet has it now; false when it cannot be read */
+async function seeRow(op) {
+  const session = S.session, priv = PRIVATE.indexOf(op.table) >= 0;
+  const id = op.now ? op.now.id : op.back && op.back.id;
+  let res = null;
+  try { res = await read({ action: priv ? 'people' : 'load', token: S.token }); } catch (e) { res = null; }
+  if (session !== S.session || S.conflicts.indexOf(op) < 0) return false;
+  op.unread = !(res && res.ok && id);
+  if (!op.unread) op.now = res.tables[op.table].find(r => r.id === id) || null;
+  render(true);
+  return !op.unread;
+}
+/* the answer is about what was shown: if the row moved on since, it is shown again */
+async function undoAnyway(op, done) {
+  const shown = op.now;
+  op.moved = false;
+  if (!await seeRow(op)) return;
+  /* by what a person sees in it: a load adds computed fields that a refusal does not carry */
+  const seen = r => r && [Boolean(r.deleted)].concat(Object.keys(F[op.table]).map(f => { const v = fmtValue(op.table, f, r[f], r.id); return v.nodeType ? v.textContent : v; }));
+  if (!same(seen(shown), seen(op.now))) { op.moved = true; return render(); }
+  done();
+  enqueue({ action: 'undo', log_id: op.log_id, force: true, priv: op.priv, table: op.table });
 }
 /* weeks cancelled or brought back by two managers at once: each change is made on top of the other, nobody is asked */
 function mergeSkip(op, theirs) {
@@ -1343,7 +1503,7 @@ function failed(op, error) {
 }
 
 /* ===================== loads ===================== */
-function saveCache() { if (S.snap && S.token) store.set(KEY.cache, { tables: S.snap.tables, computed: S.snap.computed, flagged: S.snap.flagged, features: S.snap.features, me: S.snap.me }); }
+function saveCache() { if (S.snap && S.token && here()) store.set(KEY.cache, { tables: S.snap.tables, computed: S.snap.computed, flagged: S.snap.flagged, features: S.snap.features, me: S.snap.me }); }
 const hidden = () => document.visibilityState === 'hidden';
 
 /* ===================== usage counts (CONTRACT.md, "Usage counts") ===================== */
@@ -1460,7 +1620,7 @@ async function read(req) {
 /* how long to wait before asking a busy sheet again, and how many times */
 const LOAD_WAITS = [1000, 2000, 4000, 8000];
 async function load() {
-  if (!S.token || hidden()) return;
+  if (!S.token || hidden() || S.elsewhere) return;
   const acks = S.acks, session = S.session;
   try {
     const res = await synced({ action: 'load', token: S.token });
@@ -1511,7 +1671,7 @@ async function freshLoad() {
   return null;
 }
 async function loadPeople() {
-  if (!S.token || S.peopleBusy || hidden()) return;
+  if (!S.token || S.peopleBusy || hidden() || S.elsewhere) return;
   S.peopleBusy = true;
   const acks = S.acks, session = S.session;
   try {
@@ -1552,6 +1712,7 @@ async function loadLog() {
 
 /* ===================== session ===================== */
 function signedOut(wipe) {
+  const had = S.token;
   S.session++;
   S.token = null;
   S.people = null;
@@ -1563,8 +1724,7 @@ function signedOut(wipe) {
   if (wake) wake();
   S.sheet = null;
   S.snap = null;
-  store.del(KEY.token);
-  store.del(KEY.cache);
+  if (wipe || !had || same(store.get(KEY.token), had)) { store.del(KEY.token); store.del(KEY.cache); }
   S.verify = [];
   S.synced = 0;
   if (wipe) { S.queue = []; S.failed = []; S.conflicts = []; S.drafts = {}; S.began = {}; S.where = {}; S.errors = {}; S.open = {}; S.ask = false; S.edits = {}; S.sessions = {}; S.savedAt = {}; S.parked = {}; S.moved = {}; store.del(KEY.queue); store.del(KEY.me); store.del(USAGE_KEY); S.me = ''; }
@@ -1576,14 +1736,15 @@ async function signIn(code, errorEl, button) {
   try {
     const res = await call({ action: 'login', code: code });
     if (res.ok) {
-      const foreign = S.queue.filter(o => o.me && o.me !== res.me);
-      foreign.forEach(o => { S.queue.splice(S.queue.indexOf(o), 1); o.error = 'נכתב כשמנהל אחר היה מחובר'; o.stuck = 'failed'; S.failed.push(o); diskPut(o); });
       S.session++;
       S.token = res.token;
       S.me = res.me;
       store.set(KEY.token, res.token);
       store.set(KEY.me, res.me);
       usageHere();
+      /* signing in is choosing this window */
+      if (!here()) return takeOver();
+      foreign();
       render();
       pump();
       /* the screen that was open still needs its own data */
@@ -1723,6 +1884,8 @@ function commit(e, leaving) {
   e.timer = 0;
   const key = e.key, typed = S.drafts[key];
   if (typed === undefined) return true;
+  /* another window writes now: what is typed here stays here, unsent */
+  if (!here()) return false;
   const p = e.bad ? { error: e.type === 'time' ? 'שעה לא מלאה' : 'תאריך לא מלא' } : parseInput(e.type, typed);
   if (!p.error && blank(p.v)) {
     /* an emptied box is half typed until the field is left */
@@ -1752,9 +1915,9 @@ function editSaved(e) {
   if (S.queue.concat(S.failed, S.conflicts).some(o => o.sid === e.sid)) return;
   e.told = true;
   showToast('נשמר', 'ביטול', () => {
-    if (e.writes === 1) return undo(e.logId, PRIVATE.indexOf(e.table) >= 0, e.table);
+    if (e.writes === 1) return undo(e.logId, PRIVATE.indexOf(e.table) >= 0, e.table, e.unreadable ? { id: e.id, field: e.name } : { id: e.id, field: e.name, value: e.base, left: e.last });
     hideToast();
-    enqueue({ action: 'set', table: e.table, id: e.id, field: e.name, value: e.base, expect: e.last });
+    enqueue({ action: 'set', table: e.table, id: e.id, field: e.name, value: e.base, expect: e.last, undoing: true });
   });
 }
 function leave(key) {
@@ -1792,7 +1955,7 @@ function editor(table, row, name, type, label, at, problem) {
   const key = table + ':' + row.id + ':' + name;
   let e = S.edits[key];
   if (!e) {
-    e = S.edits[key] = { sid: ++sids, key: key, table: table, id: row.id, name: name, type: type, base: value, writes: 0, hadProblem: Boolean(problem) };
+    e = S.edits[key] = { sid: ++sids, key: key, table: table, id: row.id, name: name, type: type, base: value, writes: 0, hadProblem: Boolean(problem), unreadable: Boolean(problem) };
     S.sessions[e.sid] = e;
     S.began[key] = value;
     S.where[key] = clone(S.route);
@@ -2760,6 +2923,7 @@ function readPaste(sh, text) {
   sh.dead = {};
   V.T.tasks.forEach(t => { if (t.deleted) sh.dead[t.id] = true; });
   sh.shown = meetingTimes(sh.id);
+  sh.tasks = V.T.tasks;
   used('paste.preview');
   render();
 }
@@ -2798,6 +2962,17 @@ function sayPaste(batch, waiting) {
 }
 /* the same line of the same message gets the same id on every phone, so the store itself refuses the second one */
 const hash = s => { let x = 5381; for (const c of s) x = (x * 33 ^ c.codePointAt(0)) >>> 0; return x.toString(36); };
+/* "from 20:00 until 22:00" and "20:00 until 22:00" are the hours of a line; "until 22:00" alone is a deadline.
+   Said here only: the line itself stays as it was written, and so does its id on every phone */
+const SPAN = new RegExp('(?:^|[\\s,(:])מ(?:ה?שעה)?\\s*[-–]?\\s*' + CLOCK + '\\s*[-–]?\\s*ו?עד\\s*(?:ה?שעה)?\\s*[-–]?\\s*(' + CLOCK + ')');
+const UNTIL = new RegExp('^ו?עד\\s*(?:ה?שעה)?\\s*[-–]?\\s*(' + CLOCK + ')');
+function reaches(r) {
+  const time = r.time.trim(), title = r.title.trim(), span = SPAN.exec(title), to = span && hhmm(span[1]);
+  if (to && (!time || time === 'עד ' + to)) return { hour: to, line: title };
+  if (/^עד/.test(time)) return null;
+  const found = time.match(/\b([01]?\d|2[0-3])[:.][0-5]\d\b/g), until = found && found.length === 1 && UNTIL.exec(title);
+  return found && { hour: until && hhmm(until[1]) || found[found.length - 1], line: time + ' ' + title };
+}
 /* the latest hour the new lines reach after the meeting's end, and the line that says it: null when the message names
    an end of its own. A line that only says until when is a deadline, and a morning hour is before the meeting */
 function laterEnd(sh) {
@@ -2808,16 +2983,33 @@ function laterEnd(sh) {
   /* up to three, the small hours after an evening come after it */
   const at = m => m <= 180 && start !== null && start > 180 ? m + 1440 : m;
   let last = at(end), found_ = null;
-  plan.rows.filter(r => r.on && !r.same && !r.item && !/^\s*עד/.test(r.time)).forEach(r => {
-    const found = r.time.match(/\b([01]?\d|2[0-3])[:.][0-5]\d\b/g);
-    const m = found ? minutesOf(found[found.length - 1]) : null;
+  plan.rows.filter(r => r.on && !r.same && !r.item).forEach(r => {
+    const to = reaches(r), m = to ? minutesOf(to.hour) : null;
     if (m !== null && at(m) > last) {
       last = at(m);
-      const line = r.time.trim() + ' ' + r.title.trim();
+      const line = to.line;
       found_ = { hour: hm(m), end: a.end, line: line.length > 60 ? line.slice(0, 59) + '…' : line };
     }
   });
   return found_;
+}
+const sameOffer = (a, b) => Boolean(a && b && a.hour === b.hour && a.end === b.end);
+/* the end is still the one the tick was given over: if the offer changed, it is by the person's own correction */
+const ownOffer = (sh, w) => arrival(Object.assign({}, w, sh.times ? sh.plan.times : {})).end === sh.later.end;
+/* what the person corrected in the preview, matched against the same rows it was made from, so that only what others
+   did since is news. What a correction newly touches on the board, and was not on the screen, is shown first */
+function ownEdits(sh, w) {
+  const rows = sh.plan.rows, was = rows.map(r => ({ on: r.on, change: changeOf(r) }));
+  matchPlan(sh.plan, sh.id, sh.tasks);
+  let news = 0;
+  rows.forEach((r, i) => {
+    r.on = was[i].on;
+    if (r.on && !r.same && changeOf(r) && changeOf(r) !== was[i].change) { news++; if (removing(r)) r.on = false; }
+  });
+  /* no line runs late any more: nothing to move. Another hour is a new offer, and is seen before anything is written */
+  const later = laterEnd(sh), end = later && sh.later && ownOffer(sh, w) && !sameOffer(later, sh.later);
+  if (end || (sh.later && !later && ownOffer(sh, w))) sh.later = null;
+  return news ? 'אחרי התיקון שלך יש שורה שתעדכן שורה שכבר בלוח. שום דבר לא נוסף: בדקו אותה ולחצו שוב.' : end ? 'אחרי התיקון שלך השתנתה שעת הסיום המוצעת. שום דבר לא נוסף: בדקו אותה ולחצו שוב.' : '';
 }
 async function addPlan(sh) {
   const plan = sh.plan;
@@ -2842,7 +3034,9 @@ async function addPlan(sh) {
   const byId = {};
   const tasks = V.T.tasks;
   tasks.forEach(t => { byId[t.id] = t; });
-  const before = plan.rows.map(r => ({ on: r.on && !r.same, change: changeOf(r) }));
+  sh.note = ownEdits(sh, w);
+  if (sh.note) return render();
+  const before = plan.rows.map(r => ({ on: r.on, change: changeOf(r) }));
   matchPlan(plan, sh.id, tasks);
   let already = 0, asked = 0;
   plan.rows.forEach((r, i) => {
@@ -2857,9 +3051,10 @@ async function addPlan(sh) {
   /* a time that would be written over one changed since the preview */
   if (sh.times && Object.keys(plan.times).some(n => plan.times[n] !== w[n] && w[n] !== sh.shown[n])) asked++;
   sh.shown = meetingTimes(sh.id);
+  sh.tasks = tasks;
   /* the end moves only by a tick on what is still true: the same hour, over the same end */
   const later = laterEnd(sh), ticked = sh.later;
-  if (ticked && !(later && later.hour === ticked.hour && later.end === ticked.end)) { sh.later = null; asked++; }
+  if (ticked && !sameOffer(later, ticked)) { sh.later = null; asked++; }
   if (asked) { sh.note = 'בינתיים השתנו דברים בלוח. שום דבר לא נוסף: בדקו את השורות ולחצו שוב.'; return render(); }
   const added = [], taken = {};
   plan.rows.forEach(r => { if (r.match) taken[r.match] = true; });
@@ -2914,7 +3109,7 @@ function pasteSheet(sh) {
   const count = plan.rows.filter(r => r.on && !r.same && r.title.trim()).length;
   const times = Object.keys(plan.times).length;
   const later = laterEnd(sh);
-  const moving = Boolean(later && sh.later && sh.later.hour === later.hour && sh.later.end === later.end);
+  const moving = sameOffer(later, sh.later);
   const submit = h('button', { type: 'button', class: 'btn primary stick', disabled: sh.busy || (!count && !(sh.times && times)), onclick: () => addPlan(sh) }, sh.busy ? 'בודק מה כבר קיים…' : 'הוספה · ' + count + ' שורות');
   const row = r => {
     const flags = r.flags.concat(!r.owners.length && !r.flags.some(f => /אחראי/.test(f)) ? ['בלי אחראי'] : [])
@@ -2925,7 +3120,7 @@ function pasteSheet(sh) {
     return h('div', { class: 'prow' + (r.on ? '' : ' off') + (flags.length ? ' unclear' : ''), 'data-row': r.seq },
       h('div', { class: 'ph1' }, h('button', { type: 'button', class: 'tick', role: 'checkbox', 'aria-checked': r.on ? 'true' : 'false', 'aria-label': 'להוסיף: ' + r.title, disabled: r.same, onclick: () => { r.on = !r.on; render(); } }, h('i', {}, '✓')),
         h('textarea', { class: 'ptitle', rows: '1', 'data-k': 'plan:title:' + r.seq, 'aria-label': 'מה', value: r.title, oninput: e => { r.title = e.target.value; } })),
-      h('div', { class: 'ph1' }, r.item ? h('span', { class: 'chip' }, 'להביא') : h('input', { type: 'text', class: 'ptime', 'data-k': 'plan:time:' + r.seq, 'aria-label': 'שעה', placeholder: 'שעה', value: r.time, oninput: e => { r.time = e.target.value; } }),
+      h('div', { class: 'ph1' }, r.item ? h('span', { class: 'chip' }, 'להביא') : h('input', { type: 'text', class: 'ptime', 'data-k': 'plan:time:' + r.seq, 'aria-label': 'שעה', placeholder: 'שעה', value: r.time, oninput: e => { r.time = e.target.value; }, onchange: () => render() }),
         managerChips(r.owners, id => { r.owners = r.owners.indexOf(id) >= 0 ? r.owners.filter(x => x !== id) : r.owners.concat(id); r.same = false; render(); })),
       r.same || r.match || flags.length ? h('div', { class: 'ph1' }, r.same ? h('span', { class: 'chip ok' }, 'כבר קיים') : r.match ? h('span', { class: 'chip soft' }, 'יעדכן שורה קיימת') : null,
         flags.map(f => h('span', { class: 'chip warn' }, f))) : null,
@@ -3679,7 +3874,7 @@ function screenManage() {
     warnings.length ? h('div', { class: 'warnbox' }, warnings.map(w => h('div', {}, w))) : null,
     h('div', { class: 'tiles' }, nav('מי שינה מה', 'עם ביטול', { name: 'history', scope: 'data' }), nav('נמחקו', 'שחזור', { name: 'deleted', scope: 'data' }),
       seesUsage() ? nav('שימוש', 'מה פותחים בלוח', { name: 'usage' }) : null,
-      h('button', { type: 'button', class: 'tile text', onclick: () => { park(); if (S.queue.length || S.failed.length || S.conflicts.length || dirtyKeys().length || Object.keys(S.parked).length) { S.sheet = { kind: 'signout' }; render(); } else signedOut(true); } }, h('b', {}, 'התנתקות'), h('span', {}, mgrName(S.me)))),
+      h('button', { type: 'button', class: 'tile text', onclick: () => { park(); fromDisk(); if (S.queue.length || S.failed.length || S.conflicts.length || dirtyKeys().length || Object.keys(S.parked).length) { S.sheet = { kind: 'signout' }; render(); } else signedOut(true); } }, h('b', {}, 'התנתקות'), h('span', {}, mgrName(S.me)))),
     installBox('sm'),
     h('p', { class: 'tiny' }, 'גרסה ' + PAGE_VERSION),
     section('sec_settings', 'הגדרות', null, () => settings.map(s => field('settings', s, 'value', { label: s.label || s.id }))),
@@ -3702,6 +3897,9 @@ function allRows(scope, test) {
 function scopeSwitch(r) {
   return h('div', { class: 'switch' }, [['data', 'כללי'], ['people', 'אנשי קשר ונוכחות']].map(s => h('button', { type: 'button', 'aria-selected': (r.scope || 'data') === s[0] ? 'true' : 'false', onclick: () => go({ name: r.name, scope: s[0] }) }, s[1])));
 }
+/* everything a row holds, to be read */
+const rowFacts = (table, row) => Object.keys(F[table]).filter(n => fmtValue(table, n, row[n], row.id) !== '' && row[n] !== false)
+  .map(n => h('div', { class: 'f' }, h('div', { class: 'l' }, F[table][n][0]), h('div', { style: 'padding-top:8px' }, fmtValue(table, n, row[n], row.id))));
 function screenDeleted(r) {
   const list = () => {
     const rows = allRows(r.scope, x => x.deleted && !(r.scope === 'people' && x.state === 'unknown'));
@@ -3709,17 +3907,27 @@ function screenDeleted(r) {
     const [shown, more] = fold('flag:' + r.name, rows, 25);
     return card(null, h('div', { class: 'list' }, shown.map(x => {
       const key = 'flag:' + x.table + ':' + x.row.id;
-      const names = Object.keys(F[x.table]).filter(n => fmtValue(x.table, n, x.row[n], x.row.id) !== '' && x.row[n] !== false);
       return h('div', { class: 'item' }, h('div', { class: 'row' }, h('button', { type: 'button', class: 'main', onclick: toggle(key), 'aria-expanded': S.open[key] ? 'true' : 'false' },
         h('span', { class: 't' }, rowLabel(x.table, x.row.id) || TABLE_NAMES[x.table]), h('span', { class: 's' }, TABLE_NAMES[x.table], x.row.source ? ' · ' + x.row.source : '', pend(x.row))),
         btn('שחזור', () => restoreRow(x.table, x.row.id), 'sm')),
-        S.open[key] ? h('div', { class: 'detail' }, names.map(n => h('div', { class: 'f' }, h('div', { class: 'l' }, F[x.table][n][0]), h('div', { style: 'padding-top:8px' }, fmtValue(x.table, n, x.row[n], x.row.id))))) : null);
+        S.open[key] ? h('div', { class: 'detail' }, rowFacts(x.table, x.row)) : null);
     })), more);
   };
   return [title('נמחקו', 'שחזור מחזיר את השורה כמו שהייתה, ואז אפשר לערוך אותה.'), scopeSwitch(r), r.scope === 'people' ? peopleGate(list) : list()];
 }
 
 const VERBS = { set: 'שינוי', add: 'הוספה', delete: 'מחיקה', restore: 'שחזור', undo: 'ביטול שינוי', mark_all: 'סימון כולם', undo_mark_all: 'ביטול סימון כולם', contacted: 'דיברנו', undo_contacted: 'ביטול שיחה', heal: 'תיקון מזהה' };
+/* a line of the history as one value to put back. Private values are not in the history, unreadable ones are not values */
+function loggedBack(e, scope) {
+  if (e.action === 'mark_all') return undefined;
+  const back = { id: e.row_id, field: e.field, adds: e.action === 'add' };
+  const bare = v => !(v && typeof v === 'object' && !Array.isArray(v));
+  if (scope !== 'data' || (e.action !== 'set' && e.action !== 'undo') || !(F[e.table] || {})[e.field] || !bare(e['old']) || !bare(e['new'])) return back;
+  const type = typeOf(e.table, e.field, e.row_id), none = v => v === '' ? emptyOf(type) : v;
+  /* a line cut or typed over by hand reads as null: not the same as an empty text */
+  if ([e['old'], e['new']].some(v => v === undefined || (v === null && emptyOf(type) !== null))) return back;
+  return Object.assign(back, { value: none(e['old']), left: none(e['new']) });
+}
 function logEntry(e, scope) {
   const names = F[e.table] || {};
   const fieldName = e.field === 'deleted' ? 'מחיקה' : (names[e.field] || [''])[0];
@@ -3736,7 +3944,7 @@ function logEntry(e, scope) {
     h('span', { class: 's' }, rowLabel(e.table, e.row_id), fieldName && e.action !== 'add' ? ' · ' + fieldName : '', e.revived ? ' · השורה הוחזרה' : ''),
     scope === 'data' && e.action !== 'add' && e.action !== 'mark_all' && names[e.field] ? h('span', { class: 's' }, show(e['old']), ' ← ', show(e['new'])) : null,
     h('span', { class: 'tiny' }, ago(e.ts), e.pending ? ' · לא הושלם' : '')),
-    canUndo ? btn('ביטול', () => undo(e.log_id, scope === 'people', e.table), 'sm') : null);
+    canUndo ? btn('ביטול', () => undo(e.log_id, scope === 'people', e.table, loggedBack(e, scope)), 'sm') : null);
 }
 function logList() {
   const q = S.log;
@@ -3810,23 +4018,35 @@ function conflictSheet() {
       h('div', { class: 'actions', style: 'margin-top:12px' }, btn('לשחזר עם השינוי', () => {
         done();
         enqueue({ action: 'restore', table: op.table, id: op.id, quiet: true });
-        if (!op.gone.saved) enqueue({ action: 'set', table: op.table, id: op.id, field: op.field, value: op.value, expect: op.gone.expect });
+        if (!op.gone.saved) enqueue({ action: 'set', table: op.table, id: op.id, field: op.field, value: op.value, expect: op.expect });
       }, 'primary'), btn('להשאיר מחוקה', done))];
   }
   if (op.action === 'set') {
     if (op.current === undefined) return [h('p', {}, 'מישהו אחר שינה את זה בינתיים. מביא את הערך שבגיליון.'),
       h('div', { class: 'actions', style: 'margin-top:12px' }, btn('לנסות שוב', () => readCurrent(op), 'primary'), btn('להשאיר את שבגיליון', done))];
     const show = v => { const t = fmtValue(op.table, op.field, v, op.id); return t === '' ? 'ריק' : t; };
-    return [h('p', {}, 'מישהו אחר שינה את זה בינתיים: ', h('b', {}, opText(op))),
+    return [h('p', {}, op.undoing ? 'הערך השתנה שוב אחרי השינוי שביקשת לבטל: ' : 'מישהו אחר שינה את זה בינתיים: ', h('b', {}, opText(op))),
       h('div', { class: 'card', style: 'margin:12px 0' }, h('p', { class: 'tiny' }, 'עכשיו בגיליון'), h('p', { style: 'white-space:pre-wrap' }, show(op.current))),
-      h('div', { class: 'card' }, h('p', { class: 'tiny' }, 'מה שכתבת'), h('p', { style: 'white-space:pre-wrap' }, show(op.value))),
-      h('div', { class: 'actions' }, btn('לשמור את שלי', () => { done(); enqueue({ action: 'set', table: op.table, id: op.id, field: op.field, value: op.value, expect: op.current }); }, 'primary'), btn('להשאיר את שבגיליון', done))];
+      h('div', { class: 'card' }, h('p', { class: 'tiny' }, op.undoing ? 'מה שהביטול יחזיר' : 'מה שכתבת'), h('p', { style: 'white-space:pre-wrap' }, show(op.value))),
+      h('div', { class: 'actions' }, btn(op.undoing ? 'להחזיר' : 'לשמור את שלי', () => { done(); enqueue({ action: 'set', table: op.table, id: op.id, field: op.field, value: op.value, expect: op.current, undoing: op.undoing }); }, 'primary'), btn('להשאיר את שבגיליון', done))];
   }
   /* a retried write that someone else's change overtook: nothing of ours to force */
   if (op.action !== 'undo') return [h('p', {}, 'שינוי אחר עקף את השינוי הזה ולכן הוא לא הושלם: ', h('b', {}, opText(op)), '. בדקו מה רשום עכשיו.'),
     h('div', { class: 'actions', style: 'margin-top:12px' }, btn('הבנתי', done, 'primary'))];
-  return [h('p', {}, 'הערך השתנה שוב מאז השינוי שביקשת לבטל.'),
-    h('div',{ class: 'actions', style: 'margin-top:12px' }, btn('לבטל בכל זאת', () => { done(); enqueue({ action: 'undo', log_id: op.log_id, force: true, priv: op.priv, table: op.table }); }, 'primary'), btn('להשאיר', done))];
+  /* a whole row: what is in it now, and what the undo does to it */
+  const b = op.back || {}, now = op.now;
+  const does = b.adds ? 'הביטול ימחק את השורה.' : F[op.table] && F[op.table][b.field] ? 'הביטול יחזיר את הערך הקודם של "' + F[op.table][b.field][0] + '". הוא לא מוצג כאן.' : 'הביטול יחזיר את השורה למצב שהיה לפני השינוי.';
+  return [h('p', {}, 'השורה השתנתה שוב אחרי השינוי שביקשת לבטל.'),
+    op.moved ? h('div', { class: 'warnbox', role: 'alert' }, 'היא השתנתה עוד פעם עכשיו. בדקו שוב.') : null,
+    op.unread ? h('div', { class: 'warnbox', role: 'alert' }, 'אין תשובה מהגיליון. בלי לראות מה רשום בו אי אפשר לבטל.') : null,
+    now ? h('div', { class: 'card', style: 'margin:12px 0' }, h('p', { class: 'tiny' }, 'עכשיו בגיליון' + (now.deleted ? ' (נמחקה)' : '')), rowFacts(op.table, now)) : null,
+    now ? h('p', {}, does) : null,
+    h('div', { class: 'actions', style: 'margin-top:12px' }, now ? btn('לבטל בכל זאת', () => undoAnyway(op, done), 'primary') : btn('להציג מה רשום עכשיו', () => {
+      if (b.id) return seeRow(op);
+      /* kept by an earlier version, which did not note the row: asked again, and the answer brings it */
+      done();
+      enqueue({ action: 'undo', log_id: op.log_id, priv: op.priv, table: op.table });
+    }, 'primary'), btn('להשאיר', done))];
 }
 /* a row opened from a number, a warning or a draft */
 function rowSheet(sh) {
@@ -3878,7 +4098,7 @@ function hideToast() { document.getElementById('toasts').replaceChildren(); }
 function syncState() {
   const bad = S.failed.length + S.conflicts.length;
   if (bad) return ['fail', 'לא נשמר · ' + bad];
-  if (S.queue.length) return S.waiting === 'sheet' ? ['wait long', 'הגיליון לא עונה כרגע, השינויים שמורים בטלפון · ' + S.queue.length]
+  if (S.queue.length) return S.waiting === 'sheet' ? ['wait long', (S.queue.every(onPhone) ? 'הגיליון לא עונה כרגע, השינויים שמורים בטלפון · ' : 'הגיליון לא עונה כרגע, לא לסגור את הדף · ') + S.queue.length]
     : S.waiting || !S.online ? ['wait', 'מחכה לרשת · ' + S.queue.length] : ['busy', 'שומר…'];
   if (Object.keys(S.errors).some(k => S.drafts[k] !== undefined)) return ['wait', 'ערך לא תקין, לא נשלח'];
   if (dirtyKeys().length) return ['busy', 'עוד לא נשלח'];
@@ -4010,6 +4230,7 @@ function draw() {
   const sheetAt = sheetEl ? sheetEl.scrollTop : 0;
   const sheetKind = sheetEl ? sheetEl.getAttribute('aria-label') : '';
   if (!S.token) { app.inert = false; document.body.classList.remove('sheeted'); document.body.style.overflow = ''; if (!app.querySelector('.login')) app.replaceChildren(loginScreen()); layer.replaceChildren(); return; }   /* drawn once: what is typed there stays */
+  if (S.elsewhere) { app.inert = false; document.body.classList.remove('sheeted', 'peek'); document.body.style.overflow = ''; app.replaceChildren(elsewhereScreen()); layer.replaceChildren(); return; }
   V = buildView();
   if (!V) {
     app.replaceChildren(h('main', {}, h('div', { class: 'wrap' }, card(null, h('p', { class: 'empty' }, S.loadError || 'מביא את הנתונים מהגיליון'), S.loadError ? btn('לנסות שוב', refreshNow, 'primary') : [h('div', { class: 'skel' }), h('div', { class: 'skel' })]))));
@@ -4064,7 +4285,7 @@ document.addEventListener('focusout', e => {
   const input = e.target, key = !rendering && input.dataset && input.dataset.edit;
   /* left the field (not merely switched app, which keeps it focused): save and close */
   if (key) setTimeout(() => { if (input.isConnected && document.activeElement !== input) finish(key); }, 0);
-  setTimeout(() => { if ((deferred || S.ask) && !typing()) render(); }, 150);
+  setTimeout(() => { if ((deferred || (S.ask && !S.sheet)) && !typing()) render(); }, 150);
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && S.sheet) { closeSheet(); return; }
@@ -4076,7 +4297,7 @@ document.addEventListener('keydown', e => {
     else if (!e.shiftKey && on === last) { e.preventDefault(); first.focus(); }
     return;
   }
-  if (!S.token || !V || S.sheet || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  if (!S.token || S.elsewhere || !V || S.sheet || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
   if (S.route.name === 'cal') {
     const days = { ArrowLeft: 7, ArrowRight: -7 }[e.key];
     if (days || e.code === 'KeyT') { e.preventDefault(); return calMove(days || 0); }
@@ -4112,6 +4333,14 @@ window.addEventListener('popstate', e => {
 });
 window.addEventListener('online', () => { S.online = true; paintSync(); nudge(); scheduleRefresh(500); if (needsPeople(S.route) && !S.people) { S.peopleError = ''; loadPeople(); } });
 window.addEventListener('offline', () => { S.online = false; paintSync(); });
+window.addEventListener('storage', e => {
+  /* signed out in another window: this one shows the sign-in too, and keeps what only it holds */
+  if (e.key === KEY.token && !e.newValue && S.token) {
+    if (here()) S.queue.concat(S.failed, S.conflicts).forEach(diskPut);
+    signedOut(false);
+  }
+  else if (e.key === KEY.win && S.mine && !owner()) lost();
+});
 window.addEventListener('beforeunload', e => { if (atRisk()) { e.preventDefault(); e.returnValue = ''; } });
 /* a script that offers 'rev' is asked for one number instead of everything. A hand edit in the sheet does not
    move that number, so everything is still pulled every two minutes. */
@@ -4131,7 +4360,7 @@ async function unchanged() {
 }
 async function refresh() {
   newDay();
-  if (hidden() || !S.token || S.queue.length || await unchanged()) return;
+  if (hidden() || !S.token || S.elsewhere || S.queue.length || await unchanged()) return;
   load();
   if (needsPeople(S.route)) loadPeople();
 }
@@ -4159,7 +4388,7 @@ async function newer() {
   } catch (e) { looked = 0; }
 }
 /* leaving for another app sends what is typed, and coming back pulls what the others did */
-document.addEventListener('visibilitychange', () => { if (hidden()) { usageHere(true); flushEdits(false); } else { usageHere(); nudge(); refresh(); newer(); minuteTick(); } });
+document.addEventListener('visibilitychange', () => { if (hidden()) { usageHere(true); flushEdits(false); } else { if (!S.mine) lineUp(); usageHere(); nudge(); refresh(); newer(); minuteTick(); } });
 /* pagehide with nothing kept is the app being closed, the last chance for what was emptied on purpose */
 window.addEventListener('pagehide', e => flushEdits(e.persisted === false));
 window.addEventListener('pageshow', newDay);
@@ -4169,25 +4398,20 @@ setInterval(newDay, 30000);
 function minuteTick() { if (S.token && V && !hidden() && (S.route.name === 'cal' || (S.route.name === 'home' && V.weeks.some(w => w.date === V.today || w.date === addDays(V.today, -1))))) render(true); }
 setInterval(minuteTick, 60000);
 
+function begin() {
+  load().then(pump);
+  if (needsPeople(S.route)) loadPeople();
+  if (S.route.name === 'history') { S.log = { scope: S.route.scope || 'data' }; loadLog(); }
+}
 (function start() {
-  const q = store.get(KEY.queue) || {};
-  /* a confirmation still waiting from the earlier version means nothing now; sessions of typed fields do not outlive the page */
-  const kept = Object.keys(q).map(k => q[k]).filter(o => o.field !== 'unconfirmed').sort((a, b) => a.seq - b.seq);
-  kept.forEach(o => { delete o.fresh; delete o.sid; });
-  S.queue = kept.filter(o => !o.stuck);
-  S.failed = kept.filter(o => o.stuck === 'failed');
-  S.conflicts = kept.filter(o => o.stuck === 'conflict');
+  fromDisk(true);
   if (history.state && history.state.name) { S.route = Object.assign({}, history.state); delete S.route.sheet; }
   try { history.replaceState(S.route, ''); } catch (e) { S.peopleError = ''; }
   usageHere();                      /* before the first draw, which counts a screen */
   render();
-  if (S.token) {
-    load().then(pump);
-    if (needsPeople(S.route)) loadPeople();
-    if (S.route.name === 'history') { S.log = { scope: S.route.scope || 'data' }; loadLog(); }
-    }
-    newer();
-    })();
+  enter();
+  newer();
+})();
 </script>
 </body>
 </html>
