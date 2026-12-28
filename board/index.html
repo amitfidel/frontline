@@ -801,7 +801,7 @@ const CATEGORIES = ['אוכל וכיבוד','שתייה וקפה', 'אלכוהו
 const TABS = [['home', '▦', 'השבוע'], ['forward', '↗', 'קדימה'], ['map', '▣', 'מפת השבועות'], ['budget', '◇', 'תקציב'], ['members', '✓', 'רשומים'], ['lecturers', '▤', 'מרצים'], ['manage', '⚙\uFE0E', 'ניהול']];
 
 /* ===================== state ===================== */
-const PAGE_VERSION = '1.3.3';
+const PAGE_VERSION = '1.3.4';
 const KEY = { token: 'fl.token', me: 'fl.me', cache: 'fl.cache', queue: 'fl.queue' };
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
@@ -2189,7 +2189,7 @@ function lastCard(w, i, asLine) {
   const toCard = text => btn(text, () => openWeek(w.id, 'after'), 'quiet sm', { 'data-k': (tonight ? 'today' : 'last') + at });
   /* the usual end passes while some evenings still run: one tap moves it ahead of the hour now */
   const until = hm(Math.ceil((minutesOf(clock(Date.now())) + 45) / 30) * 30);
-  const still = tonight ? btn('עוד לא נגמר · עד ' + until, () => setField('weeks', w.id, 'end', until), 'sm', { 'data-k': 'still' + at }) : null;
+  const still = tonight || (!held && lastNight(w)) ? btn('עוד לא נגמר · עד ' + until, () => setField('weeks', w.id, 'end', until), 'sm', { 'data-k': 'still' + at }) : null;
   if (asLine) {
     const left = [!held && 'אישור שהתקיים', !arrived && 'נוכחות', !scored && 'ציון', !summed && 'סיכום'].filter(Boolean);
     return left.length ? h('section', { class: 'card last-meeting' }, h('div', { class: 'foot' }, h('span', { class: 'small' }, h('b', {}, 'מ' + weekName(w) + ' נשאר: '), left.join(', ')), still, toCard('להשלים'))) : null;
@@ -2212,11 +2212,13 @@ function lastCard(w, i, asLine) {
     h('div', { class: 'foot' }, still, toCard('לכרטיס המפגש'),
       btn('לא להציג שוב', () => { store.set(PUT_AWAY, (store.get(PUT_AWAY) || []).concat(w.id).slice(-30)); render(); }, 'quiet sm')));
 }
-/* the meeting the club is in: from the managers' arrival until it is marked held; one that runs past midnight while it lasts */
+/* yesterday's evening is not put away at midnight: until three it can still be going */
+const lastNight = w => w.date === addDays(V.today, -1) && minutesOf(clock(Date.now())) < 180;
+/* the meeting the club is in: from the managers' arrival until it is marked held, to three in the morning at least */
 function meetingUnderWay() {
   const now = minutesOf(clock(Date.now()));
   return V.weeks.filter(w => w.status !== 'held' && w.status !== 'cancelled' && w.date &&
-    (w.date === V.today ? !(now < clubTimes(w).from) : w.date < V.today && !isOver(w))).sort(byTime).pop() || null;
+    (w.date === V.today ? !(now < clubTimes(w).from) : lastNight(w) || (w.date < V.today && !isOver(w)))).sort(byTime).pop() || null;
 }
 /* straight to its roll call, and back to the meeting page */
 function openRoll(w) {
@@ -2265,7 +2267,7 @@ function dayOf(word) {
 const dates = text => words(text).map(dayOf).filter(Boolean);
 function skipNote(m) {
   const odd = m.repeat === 'weekly' ? words(m.skip).filter(s => !dayOf(s)) : [];
-  return odd.length ? h('p', { class: 'small over' }, 'ב"' + m.title + '" יש בגיליון, בעמודה "שבועות שבוטלו", ערך שלא נקרא ולכן לא מבטל כלום: ' + odd.join(', ') + '. כותבים תאריך, למשל 7.1.2027.') : null;
+  return odd.length ? h('p', { class: 'small over', style: 'overflow-wrap:anywhere' }, 'ב"' + m.title + '" יש בגיליון, בעמודה "שבועות שבוטלו", ערך שלא נקרא ולכן לא מבטל כלום: ' + odd.join(', ') + '. כותבים תאריך, למשל 7.1.2027.') : null;
 }
 const skipped = m => dates(m.skip);
 /* "cancel this week" is about the week: it holds when the series moves to another day */
@@ -2753,6 +2755,7 @@ function readPaste(sh, text) {
   sh.plan = plan.meetings ? null : matchPlan(plan, sh.id);
   sh.note = '';
   sh.anyway = false;
+  sh.later = null;
   /* what this preview was worked out from: later changes are shown before they are touched */
   sh.dead = {};
   V.T.tasks.forEach(t => { if (t.deleted) sh.dead[t.id] = true; });
@@ -2795,21 +2798,26 @@ function sayPaste(batch, waiting) {
 }
 /* the same line of the same message gets the same id on every phone, so the store itself refuses the second one */
 const hash = s => { let x = 5381; for (const c of s) x = (x * 33 ^ c.codePointAt(0)) >>> 0; return x.toString(36); };
-/* the hour the ticked new lines reach, when that is after the meeting's end and the message names no end */
+/* the latest hour the new lines reach after the meeting's end, and the line that says it: null when the message names
+   an end of its own. A line that only says until when is a deadline, and a morning hour is before the meeting */
 function laterEnd(sh) {
   const w = V.weekById[sh.id], plan = sh.plan;
-  if (!w || plan.times.end || unread(w, 'end')) return '';
+  if (!w || plan.times.end || unread(w, 'end')) return null;
   const a = arrival(Object.assign({}, w, sh.times ? plan.times : {})), start = minutesOf(a.start), end = minutesOf(a.end);
-  if (end === null) return '';
-  /* the small hours after an evening come after it */
-  const at = m => m <= 360 && start !== null && start > 360 ? m + 1440 : m;
-  let last = at(end), hour = '';
-  plan.rows.filter(r => r.on && !r.same && !r.item).forEach(r => {
+  if (end === null) return null;
+  /* up to three, the small hours after an evening come after it */
+  const at = m => m <= 180 && start !== null && start > 180 ? m + 1440 : m;
+  let last = at(end), found_ = null;
+  plan.rows.filter(r => r.on && !r.same && !r.item && !/^\s*עד/.test(r.time)).forEach(r => {
     const found = r.time.match(/\b([01]?\d|2[0-3])[:.][0-5]\d\b/g);
     const m = found ? minutesOf(found[found.length - 1]) : null;
-    if (m !== null && at(m) > last) { last = at(m); hour = hm(m); }
+    if (m !== null && at(m) > last) {
+      last = at(m);
+      const line = r.time.trim() + ' ' + r.title.trim();
+      found_ = { hour: hm(m), end: a.end, line: line.length > 60 ? line.slice(0, 59) + '…' : line };
+    }
   });
-  return hour;
+  return found_;
 }
 async function addPlan(sh) {
   const plan = sh.plan;
@@ -2849,13 +2857,15 @@ async function addPlan(sh) {
   /* a time that would be written over one changed since the preview */
   if (sh.times && Object.keys(plan.times).some(n => plan.times[n] !== w[n] && w[n] !== sh.shown[n])) asked++;
   sh.shown = meetingTimes(sh.id);
+  /* the end moves only by a tick on what is still true: the same hour, over the same end */
+  const later = laterEnd(sh), ticked = sh.later;
+  if (ticked && !(later && later.hour === ticked.hour && later.end === ticked.end)) { sh.later = null; asked++; }
   if (asked) { sh.note = 'בינתיים השתנו דברים בלוח. שום דבר לא נוסף: בדקו את השורות ולחצו שוב.'; return render(); }
   const added = [], taken = {};
   plan.rows.forEach(r => { if (r.match) taken[r.match] = true; });
   let changed = 0;
-  const later = sh.later === false ? '' : laterEnd(sh);
   if (sh.times) ['arrive', 'start', 'end'].forEach(n => { if (plan.times[n] && plan.times[n] !== w[n]) { changed++; setField('weeks', w.id, n, plan.times[n], true); } });
-  if (later) { changed++; setField('weeks', w.id, 'end', later, true); }
+  if (ticked) { changed++; setField('weeks', w.id, 'end', ticked.hour, true); }
   plan.rows.filter(r => r.on && !r.same && r.title.trim()).forEach(r => {
     const time = r.item ? ITEM : r.time.trim().slice(0, 500);
     if (r.match && rowOf('tasks', r.match)) {
@@ -2904,6 +2914,7 @@ function pasteSheet(sh) {
   const count = plan.rows.filter(r => r.on && !r.same && r.title.trim()).length;
   const times = Object.keys(plan.times).length;
   const later = laterEnd(sh);
+  const moving = Boolean(later && sh.later && sh.later.hour === later.hour && sh.later.end === later.end);
   const submit = h('button', { type: 'button', class: 'btn primary stick', disabled: sh.busy || (!count && !(sh.times && times)), onclick: () => addPlan(sh) }, sh.busy ? 'בודק מה כבר קיים…' : 'הוספה · ' + count + ' שורות');
   const row = r => {
     const flags = r.flags.concat(!r.owners.length && !r.flags.some(f => /אחראי/.test(f)) ? ['בלי אחראי'] : [])
@@ -2927,8 +2938,8 @@ function pasteSheet(sh) {
     times ? h('div', { class: 'prow' }, h('div', { class: 'ph1' }, h('button', { type: 'button', class: 'tick', role: 'checkbox', 'aria-checked': sh.times ? 'true' : 'false', 'aria-label': 'לעדכן את שעות המפגש', onclick: () => { sh.times = !sh.times; render(); } }, h('i', {}, '✓')),
       h('span', { class: 'say' }, 'שעות המפגש: ' + [['arrive', 'הכנות מ-'], ['start', 'התכנסות '], ['end', 'סיום ']].filter(x => plan.times[x[0]]).map(x => x[1] + plan.times[x[0]]).join(' · ')))) : null,
     plan.rows.map(row),
-    later ? h('div', { class: 'prow' }, h('div', { class: 'ph1' }, h('button', { type: 'button', class: 'tick', role: 'checkbox', 'data-k': 'plan:end', 'aria-checked': sh.later !== false ? 'true' : 'false', 'aria-label': 'להזיז את סיום המפגש', onclick: () => { sh.later = sh.later === false; render(); } }, h('i', {}, '✓')),
-      h('span', { class: 'say' }, 'הלוז נמשך עד ' + later + ', והמפגש מסתיים ב-' + arrival(w).end + '. להזיז את הסיום ל-' + later))) : null,
+    later ? h('div', { class: 'prow' }, h('div', { class: 'ph1' }, h('button', { type: 'button', class: 'tick', role: 'checkbox', 'data-k': 'plan:end', 'aria-checked': moving ? 'true' : 'false', 'aria-label': 'להזיז את סיום המפגש', onclick: () => { sh.later = moving ? null : later; render(); } }, h('i', {}, '✓')),
+      h('span', { class: 'say', style: 'overflow-wrap:anywhere' }, 'לפי השורה "' + later.line + '" הלוז נמשך עד ' + later.hour + ', והמפגש מסתיים ב-' + later.end + '. להזיז את הסיום ל-' + later.hour))) : null,
     plan.heads.length ? h('p', { class: 'tiny' }, 'כותרות וסיומות, לא נוספות כמשימה: ' + plan.heads.join(' · ')) : null,
     h('div', { class: 'actions' }, btn('חזרה לטקסט', () => { sh.plan = null; render(); }, 'quiet sm')),
     sh.note ? h('div', { class: 'warnbox', role: 'alert' }, sh.note) : null,
@@ -3134,7 +3145,7 @@ function countLine(w) {
     c.att.marks ? h('p', { class: 'small muted' }, 'לפי סימונים: ' + c.att.marks.came + ' הגיעו, מתוך ' + c.att.marks.of + ' שברשימה.') : null];
 }
 function attendanceCard(w) {
-  return peopleGate(() => {
+  const card_ = peopleGate(() => {
     const marks = marksByKey_(V.T.attendance);
     const members = liveRows_(V.T.members).filter(m => countsAt_(m, w, V.weekById, marks[w.id + ':' + m.id])).sort((a, b) => a.name.localeCompare(b.name, 'he'));
     const c = weekMarks_(w, liveRows_(V.T.members), marksByKey_(V.T.attendance), V.weekById);
@@ -3150,6 +3161,9 @@ function attendanceCard(w) {
       })) : h('p', { class: 'empty' }, 'אין רשומים פעילים למפגש הזה.'),
       h('div', { class: 'foot' }, btn('מי שינה', () => openLog('attendance', null, 'people'), 'quiet sm'))));
   });
+  /* no list, and a reason for it: that stands where the list would, so a tap that asked for the list lands on it */
+  if (!S.people && S.peopleError) card_.id = 'att';
+  return card_;
 }
 function scoresCard(w) {
   const calc = V.weekCalc[w.id];
@@ -3995,7 +4009,7 @@ function draw() {
   const sheetEl = layer.querySelector('.sheet');
   const sheetAt = sheetEl ? sheetEl.scrollTop : 0;
   const sheetKind = sheetEl ? sheetEl.getAttribute('aria-label') : '';
-  if (!S.token) { app.inert = false; document.body.classList.remove('sheeted'); document.body.style.overflow = ''; app.replaceChildren(loginScreen()); layer.replaceChildren(); return; }
+  if (!S.token) { app.inert = false; document.body.classList.remove('sheeted'); document.body.style.overflow = ''; if (!app.querySelector('.login')) app.replaceChildren(loginScreen()); layer.replaceChildren(); return; }   /* drawn once: what is typed there stays */
   V = buildView();
   if (!V) {
     app.replaceChildren(h('main', {}, h('div', { class: 'wrap' }, card(null, h('p', { class: 'empty' }, S.loadError || 'מביא את הנתונים מהגיליון'), S.loadError ? btn('לנסות שוב', refreshNow, 'primary') : [h('div', { class: 'skel' }), h('div', { class: 'skel' })]))));
