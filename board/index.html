@@ -291,6 +291,8 @@ button.chip.tv>span{border:0}
 .warnbox{background:var(--warn-soft);color:var(--warn);border-radius:var(--r1);padding:var(--s2) var(--s3);margin-top:var(--s3);font-size:var(--t2);overflow-wrap:anywhere}
 .warnbox>div{display:flex;gap:var(--s2);align-items:center;justify-content:space-between;padding:var(--s1) 0}
 .warnbox>div>span:first-child{min-width:0}
+.title+.warnbox{margin:0 0 var(--s3)}
+.last-meeting>.foot:only-child{margin-top:0;align-items:center;flex-wrap:nowrap}
 .calc-n{font-size:var(--t6);font-weight:700;letter-spacing:-1px;line-height:1.1}
 .fix{display:grid;gap:var(--s2);background:var(--sunk);border-radius:var(--r2);padding:var(--s3);margin:var(--s3) 0}
 .sheet h3{font-size:var(--t3);margin-top:var(--s3)}
@@ -703,7 +705,7 @@ const CATEGORIES = ['אוכל וכיבוד','שתייה וקפה', 'אלכוהו
 const TABS = [['home', '▦', 'השבוע'], ['forward', '↗', 'קדימה'], ['map', '▣', 'מפת השבועות'], ['budget', '◇', 'תקציב'], ['members', '✓', 'רשומים'], ['lecturers', '▤', 'מרצים'], ['manage', '⚙\uFE0E', 'ניהול']];
 
 /* ===================== state ===================== */
-const PAGE_VERSION = '1.2';
+const PAGE_VERSION = '1.2.1';
 const KEY = { token: 'fl.token', me: 'fl.me', cache: 'fl.cache', queue: 'fl.queue' };
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
@@ -1097,8 +1099,8 @@ async function verify() {
   const need = t => items.some(i => i.parents.some(p => p[0] === t));
   const got = {};
   try {
-    if (need('weeks')) { const r = await call({ action: 'load', token: S.token }); if (r.ok) got.weeks = r.tables.weeks; }
-    if (need('members') || need('lecturers')) { const r = await call({ action: 'people', token: S.token }); if (r.ok) Object.assign(got, r.tables); }
+    if (need('weeks')) { const r = await read({ action: 'load', token: S.token }); if (r.ok) got.weeks = r.tables.weeks; }
+    if (need('members') || need('lecturers')) { const r = await read({ action: 'people', token: S.token }); if (r.ok) Object.assign(got, r.tables); }
   } catch (e) { S.online = navigator.onLine !== false; }
   S.checking--;
   if (session !== S.session) return;
@@ -1157,7 +1159,7 @@ function undo(logId, priv, table) { hideToast(); enqueue({ action: 'undo', log_i
 async function stillThere(op) {
   const session = S.session;
   try {
-    const res = await call({ action: 'people', token: S.token });
+    const res = await read({ action: 'people', token: S.token });
     return res.ok && session === S.session ? res.tables[op.table].find(r => r.id === op.id) : null;
   } catch (e) { return null; }
 }
@@ -1197,7 +1199,7 @@ function conflicted(op, error) {
 async function readCurrent(op) {
   const session = S.session;
   try {
-    const res = await call({ action: 'people', token: S.token });
+    const res = await read({ action: 'people', token: S.token });
     if (!res.ok || session !== S.session) return;
     const row = res.tables[op.table].find(r => r.id === op.id);
     op.current = row ? row[op.field] : emptyOf(typeOf(op.table, op.field, op.id));
@@ -1206,7 +1208,7 @@ async function readCurrent(op) {
   } catch (e) { op.current = undefined; }
 }
 const MESSAGES = { deleted: 'השורה נמחקה בינתיים', invalid_value: 'הערך לא התקבל', not_found: 'השורה כבר לא קיימת', undo_blocked: 'את השינוי הזה אי אפשר לבטל', sheet_broken: 'בגיליון חסרה לשונית או עמודה',
-  not_setup: 'השרת עוד לא הוגדר', exists: 'כבר קיים', bad_request: 'תקלה בדף', unknown_table: 'תקלה בדף', unknown_field: 'תקלה בדף' };
+  not_setup: 'השרת עוד לא הוגדר', busy: 'הגיליון תפוס כרגע', exists: 'כבר קיים', bad_request: 'תקלה בדף', unknown_table: 'תקלה בדף', unknown_field: 'תקלה בדף' };
 function errorText(error) {
   const base = MESSAGES[error.code] || 'השמירה נכשלה';
   return error.code === 'sheet_broken' && error.message ? base + ': ' + error.message : base;
@@ -1327,6 +1329,16 @@ function screenUsage(r) {
 
 let refreshTimer = null;
 function scheduleRefresh(ms) { clearTimeout(refreshTimer); refreshTimer = setTimeout(load, ms); }
+/* the script answers "busy" to a read that a save ran into: asked again a few times before anything is said */
+async function read(req) {
+  const session = S.session;
+  let res = await call(req);
+  for (let i = 1; i <= 5 && res && !res.ok && res.error.code === 'busy' && session === S.session; i++) {
+    await new Promise(done => setTimeout(done, i * 800));
+    res = await call(req);
+  }
+  return res;
+}
 async function load() {
   if (!S.token || hidden()) return;
   const acks = S.acks, session = S.session;
@@ -1342,14 +1354,14 @@ async function load() {
       S.synced = S.pulled = Date.now();
       S.rev = res.rev;
       const features = res.features || [];
-      if (S.snap && !S.loadError && same(S.snap.tables, res.tables) && same(S.snap.computed, res.computed) && same(S.snap.features || [], features)) { S.online = true; newDay(); return paintSync(); }
+      if (S.snap && !S.loadError && same(S.snap.tables, res.tables) && same(S.snap.computed, res.computed) && same(S.snap.features || [], features) && same(S.snap.warnings || [], res.warnings || [])) { S.online = true; newDay(); return paintSync(); }
       take(res);
     }
   } catch (e) { if (session !== S.session) return; S.loadError = 'אין חיבור לשרת'; }
   render(true);
 }
 function take(res) {
-  S.snap = { tables: res.tables, computed: res.computed, flagged: flaggedSums(res), problems: res.problems, features: res.features || [], me: res.me };
+  S.snap = { tables: res.tables, computed: res.computed, flagged: flaggedSums(res), problems: res.problems, features: res.features || [], warnings: res.warnings || [], me: res.me };
   S.me = res.me;
   S.loadError = '';
   S.online = true;
@@ -1363,7 +1375,7 @@ async function freshLoad() {
     for (let n = 0; n < 150 && S.sending && !S.waiting && session === S.session; n++) await new Promise(done => setTimeout(done, 200));
     const acks = S.acks;
     let res = null;
-    try { res = await call({ action: 'load', token: S.token }); } catch (e) { return null; }
+    try { res = await read({ action: 'load', token: S.token }); } catch (e) { return null; }
     if (session !== S.session) return null;
     if (!res.ok) { if (res.error.code === 'unauthorized') signedOut(false); return null; }
     if (acks !== S.acks) continue;
@@ -1380,7 +1392,7 @@ async function loadPeople() {
   S.peopleBusy = true;
   const acks = S.acks, session = S.session;
   try {
-    const res = await call({ action: 'people', token: S.token });
+    const res = await read({ action: 'people', token: S.token });
     if (session !== S.session) return;
     /* an answer older than a write is thrown away */
     if (acks !== S.acks) { S.peopleBusy = false; return loadPeople(); }
@@ -1408,7 +1420,7 @@ async function loadLog() {
     const req = { action: 'log', token: S.token, limit: q.rowId ? 30 : 60, scope: q.scope };
     if (q.table) req.table = q.table;
     if (q.rowId) req.row_id = q.rowId;
-    const res = await call(req);
+    const res = await read(req);
     if (S.log !== q) return;
     if (res.ok) { q.entries = res.entries; q.error = ''; } else q.error = errorText(res.error);
   } catch (e) { q.error = 'צריך רשת כדי לראות היסטוריה'; }
@@ -2037,7 +2049,7 @@ function timeValue(w, name, label) {
 }
 const PUT_AWAY = 'fl.closed';
 const lastMeetings = () => { const over = V.weeks.filter(w => w.status !== 'cancelled' && isOver(w)).sort(byTime).reverse(); return over.filter(w => w.date === over[0].date); };
-function lastCard(w, i) {
+function lastCard(w, i, asLine) {
   if ((store.get(PUT_AWAY) || []).indexOf(w.id) >= 0) return null;
   const tonight = w.date === V.today, held = w.status === 'held', at = i ? ':' + w.id : '';
   const att = counts(w).att;
@@ -2047,6 +2059,10 @@ function lastCard(w, i) {
   const summed = summaryFilled(w.id);
   const spent = liveRows_(V.T.expenses).filter(e => e.week_id === w.id).length;
   const toCard = text => btn(text, () => openWeek(w.id, 'after'), 'quiet sm', { 'data-k': (tonight ? 'today' : 'last') + at });
+  if (asLine) {
+    const left = [!held && 'אישור שהתקיים', !arrived && 'נוכחות', !scored && 'ציון', !summed && 'סיכום'].filter(Boolean);
+    return left.length ? h('section', { class: 'card last-meeting' }, h('div', { class: 'foot' }, h('span', { class: 'small' }, h('b', {}, 'מ' + weekName(w) + ' נשאר: '), left.join(', ')), toCard('להשלים'))) : null;
+  }
   if (held && arrived && scored && summed) {
     return tonight ? h('section', { class: 'card last-meeting' }, h('div', { class: 'foot' }, h('b', {}, 'המפגש של היום נסגר ✓'), toCard('לכרטיס'))) : null;
   }
@@ -2067,7 +2083,9 @@ function lastCard(w, i) {
 }
 function screenHome() {
   const w = dayWeek();
-  const back = lastMeetings().map(lastCard);
+  /* on a meeting day the meeting and its run sheet come first: what is left of the last one waits under them */
+  const meetingNow = onNow(w);
+  const back = lastMeetings().map((m, i) => lastCard(m, i, meetingNow));
   const ahead = aheadTasks().filter(t => !t.done && isMine(t));
   const late = ahead.filter(t => t.dueOn && t.dueOn < V.today).length;
   const link = h('button', { type: 'button', class: 'card link', 'data-k': 'ahead', onclick: () => go({ name: 'forward' }) },
@@ -2079,7 +2097,8 @@ function screenHome() {
     h('p', { class: 'meta line' }, tv('weeks', w, 'number', weekName(w)), tv('weeks', w, 'date', longDate(w.date)), tv('weeks', w, 'location', w.location || 'מיקום לא נקבע')),
     h('div', { class: 'times' }, timeValue(w, 'arrive', 'הכנות מ-'), timeValue(w, 'start', 'התכנסות'), timeValue(w, 'end', 'סיום')),
     h('p', { class: 'meta line' }, tv('weeks', w, 'guest', w.guest ? 'אורח: ' + w.guest : 'אורח לא נקבע'), tv('weeks', w, 'lead_ids', 'מוביל: ' + (w.lead_ids.length ? listNames(w.lead_ids) : 'עוד לא נקבע'))));
-  return [...back, h('div', { class: 'cols' }, h('div', {}, hero, edits('weeks', w, HERO), runCard(w)), h('div', {}, bringCard(w), link))];
+  const cols = h('div', { class: 'cols' }, h('div', {}, hero, edits('weeks', w, HERO), runCard(w)), h('div', {}, bringCard(w), link));
+  return meetingNow ? [cols, ...back] : [...back, cols];
 }
 
 /* ---- "paste the plan": plain rules over the message sent on WhatsApp. What is unclear is marked, never guessed. ---- */
@@ -2119,6 +2138,8 @@ const MEETING = /^(לו["״'׳]{0,2}ז(?![א-ת])|מפגש\s*\d+(?:\s*[-–—,]
 const CLOSING = /^(תודה|נתראה|בהצלחה|יאללה|אוהב|בברכה|נשיקות|תהנו|תיהנו|שבת שלום|לילה טוב|ערב טוב|יום טוב|שבוע טוב)/;
 /* thanks or goodbye said to people, however long */
 const TO_ALL = /(?<![א-ת])(לכם|לכולם|כולם|ונתראה|להתראות|רבה|צוות)(?![א-ת])/;
+/* a goodbye: opens like one, and is long, ends with "!" or speaks to people */
+const farewell = line => CLOSING.test(line) && (/!$/.test(line) || TO_ALL.test(line) || line.split(/\s+/).length > 5);
 /* one message holding the plans of two meetings is never mixed: the parts, to choose from */
 function meetingsIn(lines) {
   const heads = [];
@@ -2131,7 +2152,14 @@ function meetingsIn(lines) {
 }
 /* "guest lecturer: <name>" names a guest who may share a manager's first name: said, not assigned */
 const GUEST = /^ה?(מרצה|מרצת|מרצים|אורח|אורחת|אורחים|דובר|דוברת|יזם|יזמת|יזמים)(\s+\S+){0,3}$/;
-const GREETING = /^(?:(?:היי+|הי|שלום|בוקר טוב|צהריים טובים|ערב טוב|אהלן|מה נשמע|מה קורה)(?![א-ת])|(?:חברים|צוות|יקרים)\s*(?:[,!:]|$))/;
+const HELLO = /^(?:(?:היי+|הי|שלום|בוקר טוב|צהריים טובים|ערב טוב|אהלן|מה נשמע|מה קורה|לכולם|כולם|לכם|חברים|חברות|צוות|יקרים|יקרות)(?![א-ת])[\s,.!?:;\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200d–—-]*)+/u;
+/* what may follow a hello and still be only an opening: that the plan comes now */
+const PLAN_COMES = /^(?:(?:הנה|להלן|מצורף|זה)\s+)?ה?לו["״'׳]{0,2}ז(?![א-ת])[^,]{0,30}$|:$/;
+function onlyHello(line) {
+  const hello = HELLO.exec(line);
+  const rest = hello ? line.slice(hello[0].length) : line;
+  return Boolean(hello) && (!rest || PLAN_COMES.test(rest));
+}
 /* names written at the end, in brackets or after a dash; anything else there stays part of the task */
 function namedAtEnd(text, managers) {
   const m = /^(.*\S)\s*\(([^()]+)\)\s*\.?$/.exec(text) || /^(.*\S)\s+[-–—]\s*([^-–—]+?)\s*\.?$/.exec(text);
@@ -2155,7 +2183,7 @@ function parsePlan(text, managers) {
     if (!line) { if (holder && holder.used) holder = null; return; }
     const timed = TIMED.exec(line);
     /* the hello that opens a message */
-    if (!timed && !plan.rows.length && GREETING.test(line) && !/:\s*\S/.test(line) && !managers.some(m => line.indexOf(m.name) >= 0)) { plan.heads.push(line); return; }
+    if (!timed && !plan.rows.length && onlyHello(line) && !/:\s*\S/.test(line) && !managers.some(m => line.indexOf(m.name) >= 0)) { plan.heads.push(line); return; }
     if (!timed && !plan.rows.length && (/^לו.{0,2}ז/.test(line) || MEETING.test(line))) {
       const n = /מפגש\s*(\d+)/.exec(line);
       plan.number = n ? +n[1] : null;
@@ -2193,13 +2221,15 @@ function parsePlan(text, managers) {
         holder = null;
         return bring(things(words.slice(n).join(' ').replace(/^[-–—]+\s*/, '')), readNames(words.slice(0, n).join(' '), managers));
       }
-      if (CLOSING.test(line) && (words.length <= 3 || /!$/.test(line) || TO_ALL.test(line))) { holder = null; plan.heads.push(line); return; }
+      if (farewell(line) || (CLOSING.test(line) && words.length <= 3)) { holder = null; plan.heads.push(line); return; }
       const end = colon < 0 ? namedAtEnd(line, managers) : null;
       if (end) { holder = null; return bring(things(end.what), end.who); }
       if (holder && colon < 0) { holder.used = true; return bring(things(line), holder); }
       holder = null;
       return add({ title: line, item: true, flags: ['לא זוהה אחראי'] });
     }
+    /* one that names a manager or an hour may be a task */
+    if (!timed && plan.rows.length && farewell(line) && !new RegExp(CLOCK).test(line) && !managers.some(m => line.indexOf(m.name) >= 0)) { plan.heads.push(line); return; }
     let rest = line, time = '', flags = [];
     if (timed) {
       const from = hhmm(timed[1]), to = timed[2] ? hhmm(timed[2]) : '';
@@ -2299,11 +2329,15 @@ const PLAIN = ['של', 'את', 'עם', 'על', 'כל', 'לפני', 'אחרי', '
 const wordsOf = s => flat(s).split(' ').map(x => x.length > 3 ? x.replace(/^[וה]/, '') : x).filter(x => x.length > 2 && PLAIN.indexOf(x) < 0);
 function likeTemplate(title, weekId) {
   const mine = wordsOf(title.split(':').pop());
-  return V.tasks.find(t => {
-    if (t.week_id !== weekId || !t.template_id) return false;
+  let best = null, top = 0;
+  V.tasks.forEach(t => {
+    if (t.week_id !== weekId || !t.template_id) return;
     const theirs = wordsOf(t.title), shared = mine.filter(x => theirs.indexOf(x) >= 0).length;
-    return shared > 0 && shared / Math.min(mine.length, theirs.length) >= 0.5;
-  }) || null;
+    if (!shared || shared / Math.min(mine.length, theirs.length) < 0.5) return;
+    const close = shared / (mine.length + theirs.length - shared);
+    if (close > top) { best = t; top = close; }
+  });
+  return best;
 }
 const changeOf = r => r.match && !r.same ? [r.match, r.was.owners.join(','), r.was.time].join('|') : '';
 /* the toast of one paste: "added" only once the sheet has them, and undo only of what this phone made */
@@ -2914,19 +2948,27 @@ function owedCard() {
   const spent = counted().filter(e => !isFix(e) && e.amount > 0);
   const waiting = spent.filter(e => e.refund === 'not_submitted' || e.refund === 'submitted');
   const unmarked = spent.filter(e => ['not_submitted', 'submitted', 'received', 'no_refund'].indexOf(e.refund) < 0).length;
-  const payers = {};
+  const payers = {}, lost = {};
   waiting.forEach(e => (payers[e.payer_id || ''] = payers[e.payer_id || ''] || []).push(e));
+  /* rows still to be refunded whose amount cannot be read are in no total: said on their payer */
+  liveRows_(V.T.expenses).filter(e => unread(e, 'amount') && (e.refund === 'not_submitted' || e.refund === 'submitted')).forEach(e => {
+    const p = e.payer_id || '';
+    payers[p] = payers[p] || [];
+    (lost[p] = lost[p] || []).push(e);
+  });
   const sum = list => list.reduce((s, e) => s + Math.round(e.amount * 100), 0) / 100;
   const sendAll = ids => {
     ids.forEach(id => setField('expenses', id, 'refund', 'submitted', true));
     showToast(ids.length === 1 ? 'שורה אחת סומנה כהוגשה' : ids.length + ' שורות סומנו כהוגשו', 'ביטול', () => { hideToast(); ids.forEach(id => setField('expenses', id, 'refund', 'not_submitted', true, 'submitted')); });
   };
-  const el = card(h('h2', {}, 'למי מגיע כמה'), waiting.length ? h('div', { class: 'list' }, Object.keys(payers).sort((a, b) => sum(payers[b]) - sum(payers[a])).map(p => {
+  const el = card(h('h2', {}, 'למי מגיע כמה'), Object.keys(payers).length ? h('div', { class: 'list' }, Object.keys(payers).sort((a, b) => sum(payers[b]) - sum(payers[a])).map(p => {
     const open = payers[p].filter(e => e.refund === 'not_submitted'), sent = payers[p].filter(e => e.refund === 'submitted');
     return h('div', { class: 'item', 'data-payer': p || 'none' }, h('div', { class: 'row' },
       h('div', { class: 'main' }, h('span', { class: 't' }, p ? mgrName(p) : 'לא ידוע מי שילם'), h('span', { class: 's' },
         open.length ? h('span', {}, 'לא הוגש ', money(sum(open))) : null, sent.length ? h('span', {}, 'הוגש, מחכה ', money(sum(sent))) : null)),
-      h('div', { class: 'actions' }, h('b', {}, money(sum(payers[p]))), p && open.length ? btn('הכול הוגש', () => sendAll(open.map(e => e.id)), 'sm') : null)));
+      h('div', { class: 'actions' }, h('b', {}, payers[p].length ? money(sum(payers[p])) : '?'), p && open.length ? btn('הכול הוגש', () => sendAll(open.map(e => e.id)), 'sm') : null)),
+      (lost[p] || []).map(e => h('div', { class: 'row' }, h('div', { class: 'main' }, h('span', { class: 'small over' }, 'לא כלול, סכום שלא נקרא' + (e.what ? ': ' + e.what : ''))),
+        fixButton({ table: 'expenses', id: e.id, field: 'amount' }))));
   })) : h('p', { class: 'empty' }, 'אין החזרים פתוחים.'),
   unmarked ? h('p', { class: 'tiny' }, unmarked + ' הוצאות בלי מצב החזר, לא נספרות כאן.') : null);
   el.classList.add('owed');
@@ -3159,7 +3201,9 @@ function screenManage() {
   const ideas = liveRows_(V.T.food).filter(f => !f.week_id || !V.weekById[f.week_id]);
   const managers = V.managers;
   const nav = (text, sub, route) => h('button', { type: 'button', class: 'tile text', onclick: () => go(route) }, h('b', {}, text), h('span', {}, sub));
+  const warnings = S.snap.warnings || [];
   return [title('ניהול', 'כל ערך ניתן לעריכה, ומה שנמחק אפשר להחזיר.'),
+    warnings.length ? h('div', { class: 'warnbox' }, warnings.map(w => h('div', {}, w))) : null,
     h('div', { class: 'tiles' }, nav('מי שינה מה', 'עם ביטול', { name: 'history', scope: 'data' }), nav('נמחקו', 'שחזור', { name: 'deleted', scope: 'data' }),
       seesUsage() ? nav('שימוש', 'מה פותחים בלוח', { name: 'usage' }) : null,
       h('button', { type: 'button', class: 'tile text', onclick: () => { park(); if (S.queue.length || S.failed.length || S.conflicts.length || dirtyKeys().length || Object.keys(S.parked).length) { S.sheet = { kind: 'signout' }; render(); } else signedOut(true); } }, h('b', {}, 'התנתקות'), h('span', {}, mgrName(S.me)))),
