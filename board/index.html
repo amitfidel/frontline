@@ -86,6 +86,8 @@ h2{font-size:var(--t4);font-weight:700}
 .muted{color:var(--ink-2)}
 .small{font-size:var(--t2)}
 .tiny{font-size:var(--t1);color:var(--ink-3)}
+.facts+.facts{border-top:1px solid var(--line);margin-top:var(--s3);padding-top:var(--s3)}
+.facts h3{font-size:var(--t3);font-weight:700;margin-bottom:var(--s1)}
 .empty{color:var(--ink-2);padding:var(--s3) 0}
 
 .btn{white-space:nowrap;flex:none;min-height:44px;padding:0 var(--s4);border-radius:var(--r1);border:1px solid var(--line-2);background:var(--card);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);text-decoration:none;color:var(--ink);transition:transform .08s,background .15s}
@@ -320,6 +322,14 @@ h3.bring.mine{color:var(--accent-text)}
 .times .unread b,.times .unread span,.bigtimes .unread{color:var(--warn)}
 .hero .times .unread b,.hero .times .unread span{color:#ffc46b}
 .card.link{flex-wrap:wrap}
+.step-row{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);width:100%;min-height:48px;border-top:1px solid var(--line);text-align:start;font-weight:600}
+.step-row .chip{font-weight:600}
+#att,#score,#sum,#sum-att,#exp{scroll-margin-top:72px}
+.loose{display:block}
+.owed .row{flex-wrap:wrap}
+.owed .row>.main{flex:1 1 13em}
+.owed .row>.actions{margin-inline-start:auto}
+.owed .row .main .s>span{margin-inline-end:var(--s2)}
 .install{margin-top:var(--s3)}
 .howto:empty{display:none}
 .howto{margin-top:var(--s2);font-size:var(--t2);display:grid;gap:var(--s1);overflow-wrap:anywhere}
@@ -693,6 +703,7 @@ const CATEGORIES = ['אוכל וכיבוד','שתייה וקפה', 'אלכוהו
 const TABS = [['home', '▦', 'השבוע'], ['forward', '↗', 'קדימה'], ['map', '▣', 'מפת השבועות'], ['budget', '◇', 'תקציב'], ['members', '✓', 'רשומים'], ['lecturers', '▤', 'מרצים'], ['manage', '⚙\uFE0E', 'ניהול']];
 
 /* ===================== state ===================== */
+const PAGE_VERSION = '1.2';
 const KEY = { token: 'fl.token', me: 'fl.me', cache: 'fl.cache', queue: 'fl.queue' };
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
@@ -701,10 +712,10 @@ const store = {
 };
 const S = {
   token: store.get(KEY.token), me: store.get(KEY.me) || '', snap: store.get(KEY.cache), people: null, peopleError: '', peopleBusy: false,
-  queue: [], failed: [], conflicts: [], route: { name: 'home' }, open: {}, drafts: {}, errors: {}, sheet: null, toast: null,
+  queue: [], failed: [], conflicts: [], route: { name: 'home' }, open: {}, drafts: {}, errors: {}, sheet: null, toast: null, moved: {},
   sending: false, waiting: false, online: navigator.onLine !== false, loadError: '', saved: false, acks: 0, log: null,
   began: {}, where: {}, removed: {}, ask: false, session: 0, opener: null,
-  edits: {}, sessions: {}, savedAt: {}, parked: {}, verify: [], checking: 0, synced: 0, pulling: false, existed: {}, fix: {}, howto: null, paste: null
+  edits: {}, sessions: {}, savedAt: {}, parked: {}, verify: [], checking: 0, synced: 0, pulling: false, existed: {}, fix: {}, howto: null, paste: null, reveal: null
 };
 let V = null;
 
@@ -754,6 +765,12 @@ function applyOp(T, op) {
     /* writing to a deleted keyed row brings it back, as the store does */
     if (KEYED[op.table] && list[i].deleted && op.field !== 'deleted') patch.deleted = false;
     put(i, patch);
+    /* until the sheet answers, the day tasks are only shown on the new date */
+    if (op.table === 'weeks' && op.field === 'date' && T.tasks && !op.acked && op.expect !== op.value) {
+      T.tasks.forEach((t, k) => {
+        if (followsDate(t, op.id, op.expect)) T.tasks[k] = Object.assign({}, t, { due: op.value || '', _pending: true }, !op.value && t.offset_days !== 0 ? { offset_days: 0 } : {});
+      });
+    }
   } else if (op.action === 'add' && list) {
     if (find(op.row.id) < 0) list.push(Object.assign(blankRow(op.table, op.row.id), op.row, { _pending: !op.acked }));
   } else if ((op.action === 'delete' || op.action === 'restore') && list) {
@@ -908,7 +925,7 @@ const opt = (text, on, onclick, cls, extra) => h('button', Object.assign({ type:
 const card = (head, ...body) => h('section', { class: 'card' }, head ? h('header', {}, head) : null, body);
 const typeChip = w => weekType(w) ? h('span', { class: 'chip type-' + weekType(w) }, ENUMS.type[weekType(w)]) : null;
 const pend = row => row && row._pending ? h('span', { class: 'pend' }, 'עוד לא נשמר') : null;
-const toggle = k => () => { S.open[k] = !S.open[k]; render(); };
+const toggle = k => () => { S.open[k] = !S.open[k]; if (S.open[k]) used(k.indexOf('sec_') === 0 ? 'open.section' : 'open.' + k.split(':')[0]); render(); };
 
 /* ===================== writes ===================== */
 function persistable(op) {
@@ -942,16 +959,31 @@ function enqueue(op, soft) {
   op.seq = Date.now() + Math.random();
   S.queue.push(op);
   diskPut(op);
-  if (movesDay(op)) moveDayTasks(op.id, op.expect, op.value);
+  if (!op.quiet || (op.sid && S.sessions[op.sid] && S.sessions[op.sid].writes === 1)) used(usageOf(op));
   render(soft);
   pump();
 }
+/* a day task whose date was set by hand to the meeting day. It follows for what it is (a task of the day),
+   never only because a date happens to match: preparation due on that date stays where it is. */
+const followsDate = (t, weekId, from) => Boolean(from) && t.week_id === weekId && !t.deleted && t.due === from && isDayTask(Object.assign({}, t, { due: '' }), {});
 function moveDayTasks(weekId, from, to) {
-  if (!from || from === to) return;
-  buildView().T.tasks.filter(t => t.week_id === weekId && !t.deleted && t.due === from && t.phase !== 'after').forEach(t => {
+  if (!from || from === to) return [];
+  V = buildView();
+  return V.T.tasks.filter(t => followsDate(t, weekId, from)).map(t => {
     if (!to && t.offset_days !== 0) setField('tasks', t.id, 'offset_days', 0, true);
     setField('tasks', t.id, 'due', to || '', true);
+    return t.id;
   });
+}
+/* called once the sheet has answered: nothing of the tasks is written before that */
+function dayTasksFollow(op, res, was) {
+  if (movesDay(op)) S.moved[res.log_id] = { from: op.expect, to: op.value || '', ids: moveDayTasks(op.id, op.expect, op.value) };
+  else if (op.action === 'undo' && op.table === 'weeks') {
+    const m = S.moved[op.log_id];
+    if (m) { V = buildView(); m.ids.forEach(id => setField('tasks', id, 'due', m.from, true, m.to)); }
+    /* a move made before this page was opened: by the date the meeting had and has again */
+    else if (res.row && was) moveDayTasks(res.row.id, was, res.row.date);
+  }
 }
 const movesDay = op => op.action === 'set' && op.table === 'weeks' && op.field === 'date';
 function setField(table, id, field, value, quiet, expect) {
@@ -979,6 +1011,16 @@ let wake = null;
 const sleep = ms => new Promise(done => { const t = setTimeout(done, ms); wake = () => { clearTimeout(t); done(); }; });
 function nudge() { if (wake) wake(); pump(); }
 
+/* a pasted line whose id is held by a removed row (pasted and undone on another phone) takes the next one */
+function nextNumber(op) {
+  const old = op.row.id, id = op.again + '-' + ((old === op.again ? 1 : +old.slice(op.again.length + 1)) + 1);
+  S.queue.forEach(o => { if (o !== op && o.table === 'tasks' && o.id === old) { o.id = id; diskPut(o); } });
+  if (S.paste) S.paste.ids.forEach((x, i) => { if (x === old) S.paste.ids[i] = id; });
+  if (S.removed['tasks:' + old]) S.removed['tasks:' + id] = true;
+  op.row = Object.assign({}, op.row, { id: id });
+  diskPut(op);
+}
+
 async function pump() {
   if (S.sending || !S.token) return;
   S.sending = true;
@@ -1003,6 +1045,7 @@ async function pump() {
     S.waiting = false;
     tries = 0;
     if (code === 'unauthorized') { signedOut(false); break; }
+    if (code === 'exists' && op.again && res.error.row && res.error.row.deleted) { nextNumber(op); continue; }
     S.queue.shift();
     /* another phone wrote this very row first: it is there, and it is not ours to undo */
     if (code === 'exists' && op.action === 'add') {
@@ -1074,6 +1117,7 @@ function replaceRow(tables, table, row) {
 function acked(op, res) {
   op.acked = true;
   const priv = PRIVATE.indexOf(op.table) >= 0 || op.action === 'mark_all' || op.action === 'contacted';
+  const was = op.table === 'weeks' && res.row && S.snap ? (S.snap.tables.weeks.find(w => w.id === res.row.id) || {}).date : '';
   if (res.row && !priv) { if (S.snap) replaceRow(S.snap.tables, op.table, res.row); }
   else if (res.row && op.action === 'undo' && !op.priv) { if (S.snap) replaceRow(S.snap.tables, op.table, res.row); }
   else if (priv && S.people && op.action !== 'undo') {
@@ -1085,6 +1129,7 @@ function acked(op, res) {
   saveCache();
   if (S.log) loadLog();
   op.logId = res.log_id;
+  dayTasksFollow(op, res, was);
   if (op.action === 'set') { S.savedAt[op.table + ':' + op.id + ':' + op.field] = Date.now(); setTimeout(paintFields, 4100); }
   /* a typed field has one message and one undo, however many times it saved while being typed */
   const edit = op.sid ? S.sessions[op.sid] : null;
@@ -1122,6 +1167,7 @@ function needsAnswer() {
   else S.sheet = { kind: 'conflict' };
 }
 function gone(op, saved, row) {
+  used('fail.conflict');
   op.gone = { saved: saved, expect: row ? row[op.field] : op.expect };
   op.stuck = 'conflict';
   S.conflicts.push(op);
@@ -1131,6 +1177,7 @@ function gone(op, saved, row) {
   needsAnswer();
 }
 function conflicted(op, error) {
+  used('fail.conflict');
   if (op.action === 'set') {
     const later = S.queue.filter(o => o.action === 'set' && o.table === op.table && o.id === op.id && o.field === op.field);
     later.forEach(o => { op.value = o.value; S.queue.splice(S.queue.indexOf(o), 1); diskDel(o); });
@@ -1165,6 +1212,7 @@ function errorText(error) {
   return error.code === 'sheet_broken' && error.message ? base + ': ' + error.message : base;
 }
 function failed(op, error) {
+  used('fail.save');
   op.error = errorText(error);
   op.stuck = 'failed';
   S.failed.push(op);
@@ -1177,13 +1225,113 @@ function failed(op, error) {
 /* ===================== loads ===================== */
 function saveCache() { if (S.snap && S.token) store.set(KEY.cache, { tables: S.snap.tables, computed: S.snap.computed, flagged: S.snap.flagged, features: S.snap.features, me: S.snap.me }); }
 const hidden = () => document.visibilityState === 'hidden';
+
+/* ===================== usage counts (CONTRACT.md, "Usage counts") ===================== */
+/* For improving the board: per day, which screens and buttons were used and what failed, by the fixed names
+   below and numbers only: nothing typed, no search words, no ids of people, meetings or tasks. Kept on the
+   phone, sent with a load or a change check (never with a save), dropped if the script does not take them. */
+const USAGE_KEY = 'fl.usage', AWAY = 30 * 60000;
+const COUNTED = new Set(('page.home page.forward page.map page.week page.budget page.members page.member page.lecturers page.lecturer page.manage page.history page.deleted ' +
+  'week.before week.during week.after sheet.row sheet.calc sheet.add sheet.paste sheet.contact sheet.log sheet.sync open.tasks open.expenses open.section ' +
+  'paste.preview paste.add undo install search refresh filter last.step contact.call contact.mail contact.whatsapp contact.saved ' +
+  'add.task add.expense add.income add.member add.lecturer add.week add.other task.done week.held attendance score summary ' +
+  'edit.week edit.task edit.expense edit.member edit.lecturer edit.other delete restore fail.save fail.conflict fail.paste_undone').split(' '));
+const usageBox = () => { const u = store.get(USAGE_KEY); return u && u.me === S.me ? u : { me: S.me, days: {}, sent: null, seen: 0, at: 0 }; };
+function usageToday(u) {
+  const time = clock(Date.now());
+  const d = u.days[todayIL()] || (u.days[todayIL()] = { first: time, last: time, opens: 0, counts: {} });
+  d.last = time;
+  d.v = PAGE_VERSION;
+  d.app = installed || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  return d;
+}
+function used(name) {
+  if (!S.token || !S.me || !COUNTED.has(name)) return;
+  const u = usageBox(), d = usageToday(u);
+  d.counts[name] = (d.counts[name] || 0) + 1;
+  u.seen = Date.now();
+  store.set(USAGE_KEY, u);
+}
+/* a return after half an hour away is a new opening */
+function usageHere(leaving) {
+  if (!S.token || !S.me) return;
+  const u = usageBox();
+  if (!leaving && Date.now() - u.seen > AWAY) usageToday(u).opens++;
+  u.seen = Date.now();
+  store.set(USAGE_KEY, u);
+}
+/* one listener for the buttons that do not end in a write; the screens and windows are counted where drawn */
+const PRESSED = [['[data-k^="step-last:"]', 'last.step'], ['[data-k="install"]', 'install'], ['a[href^="tel:"]', 'contact.call'],
+  ['a[href^="mailto:"]', 'contact.mail'], ['a[href*="wa.me/"]', 'contact.whatsapp'], ['#fresh', 'refresh'], ['.by-owner button', 'filter']];
+document.addEventListener('click', e => { const hit = e.target.closest && PRESSED.find(p => e.target.closest(p[0])); if (hit) used(hit[1]); }, true);
+document.addEventListener('focusin', e => { if (e.target.type === 'search') used('search'); });
+let looking = {};
+function usageLooked() {
+  if (!S.token || !S.snap) return;
+  const tab = S.route.name === 'week' ? S.route.tab : '';
+  if (S.route !== looking.route) used('page.' + S.route.name);
+  if (tab && (S.route !== looking.route || tab !== looking.tab)) used('week.' + tab);
+  if (S.sheet && S.sheet !== looking.sheet) used('sheet.' + S.sheet.kind);
+  looking = { route: S.route, tab: tab, sheet: S.sheet };
+}
+const ONE = { tasks: 'task', expenses: 'expense', weeks: 'week', members: 'member', lecturers: 'lecturer', income: 'income' };
+function usageOf(op) {
+  if (op.action === 'undo' || op.action === 'delete' || op.action === 'restore') return op.action;
+  if (op.action === 'mark_all' || op.table === 'attendance') return 'attendance';
+  if (op.action === 'contacted' || op.table === 'contacts') return 'contact.saved';
+  if (op.table === 'scores') return 'score';
+  if (op.table === 'summaries') return 'summary';
+  if (op.action === 'add') return 'add.' + (ONE[op.table] || 'other');
+  if (op.table === 'tasks' && op.field === 'done') return 'task.done';
+  if (op.table === 'weeks' && op.field === 'status' && op.value === 'held') return 'week.held';
+  return 'edit.' + (op.table !== 'income' && ONE[op.table] || 'other');
+}
+/* a load or a check that takes the waiting counts with it; they are kept until the script says it has them */
+async function synced(req) {
+  if (S.snap && (S.snap.features || []).indexOf('usage') >= 0) {
+    const u = usageBox();
+    if (!u.sent && Object.keys(u.days).length && Date.now() - u.at >= 60000) {
+      const days = {};
+      Object.keys(u.days).sort().slice(0, 7).forEach(d => { days[d] = u.days[d]; delete u.days[d]; });
+      u.sent = { id: opId(), days: days };
+    }
+    if (u.sent) { u.at = Date.now(); req.usage = u.sent; store.set(USAGE_KEY, u); }
+  }
+  const res = await call(req);
+  if (req.usage && res && res.usage === req.usage.id) {
+    const u = usageBox();
+    if (u.sent && u.sent.id === res.usage) { u.sent = null; store.set(USAGE_KEY, u); }
+  }
+  if (res && res.ok && req.action === 'load' && (res.features || []).indexOf('usage') < 0) store.del(USAGE_KEY);
+  return res;
+}
+/* the screen itself is made by the script, for the one manager it is meant for */
+const seesUsage = () => ((S.snap && S.snap.features) || []).indexOf('usage_view') >= 0;
+async function loadUsage() {
+  const route = S.route, session = S.session;
+  let res = null;
+  try { res = await call({ action: 'usage', token: S.token }); } catch (e) { res = null; }
+  if (session !== S.session || S.route !== route) return;
+  route.data = res && res.ok ? res : null;
+  route.failed = !route.data;
+  render(true);
+}
+function screenUsage(r) {
+  if (!seesUsage()) return screenManage();
+  if (r.failed) return [title('שימוש'), card(null, h('p', { class: 'empty' }, 'אין חיבור לשרת.'), btn('לנסות שוב', () => { r.failed = false; loadUsage(); render(); }, 'sm'))];
+  if (!r.data) return [title('שימוש'), card(null, h('div', { class: 'skel' }), h('div', { class: 'skel' }))];
+  /* one card, a line per fact: [label, text, true for the long list of what was never used] */
+  return [title(r.data.title, r.data.note), card(null, r.data.sections.map(x => h('div', { class: 'facts' }, h('h3', {}, x.title),
+    x.rows.map(row => h('p', { class: row[2] ? 'tiny' : 'small' }, row[0] ? h('b', {}, row[0] + ': ') : null, row[1])))))];
+}
+
 let refreshTimer = null;
 function scheduleRefresh(ms) { clearTimeout(refreshTimer); refreshTimer = setTimeout(load, ms); }
 async function load() {
   if (!S.token || hidden()) return;
   const acks = S.acks, session = S.session;
   try {
-    const res = await call({ action: 'load', token: S.token });
+    const res = await synced({ action: 'load', token: S.token });
     if (session !== S.session) return;
     if (acks !== S.acks) return scheduleRefresh(300);
     if (!res.ok) {
@@ -1191,7 +1339,8 @@ async function load() {
       if (res.error.code === 'busy') return scheduleRefresh(3000);
       S.loadError = errorText(res.error);
     } else {
-      S.synced = Date.now();
+      S.synced = S.pulled = Date.now();
+      S.rev = res.rev;
       const features = res.features || [];
       if (S.snap && !S.loadError && same(S.snap.tables, res.tables) && same(S.snap.computed, res.computed) && same(S.snap.features || [], features)) { S.online = true; newDay(); return paintSync(); }
       take(res);
@@ -1208,14 +1357,23 @@ function take(res) {
 }
 /* what the sheet holds right now, put into the view; null when it cannot be asked */
 async function freshLoad() {
-  const acks = S.acks, session = S.session;
-  let res = null;
-  try { res = await call({ action: 'load', token: S.token }); } catch (e) { return null; }
-  if (session !== S.session) return null;
-  if (!res.ok) { if (res.error.code === 'unauthorized') signedOut(false); return null; }
-  if (acks === S.acks) take(res);
-  V = buildView();
-  return res;
+  const session = S.session;
+  for (let i = 0; i < 3; i++) {
+    /* what is being sent lands first, or the answer would not know it */
+    for (let n = 0; n < 150 && S.sending && !S.waiting && session === S.session; n++) await new Promise(done => setTimeout(done, 200));
+    const acks = S.acks;
+    let res = null;
+    try { res = await call({ action: 'load', token: S.token }); } catch (e) { return null; }
+    if (session !== S.session) return null;
+    if (!res.ok) { if (res.error.code === 'unauthorized') signedOut(false); return null; }
+    if (acks !== S.acks) continue;
+    take(res);
+    S.rev = res.rev;
+    S.pulled = Date.now();
+    V = buildView();
+    return res;
+  }
+  return null;
 }
 async function loadPeople() {
   if (!S.token || S.peopleBusy || hidden()) return;
@@ -1231,6 +1389,7 @@ async function loadPeople() {
       S.peopleError = errorText(res.error);
     } else if (needsPeople(S.route)) {
       /* nothing new: leave the screen alone */
+      S.peopleRev = res.rev;
       if (S.people && !S.peopleError && same(S.people, res.tables)) { S.peopleBusy = false; return; }
       S.people = res.tables; S.peopleError = '';
     }
@@ -1273,7 +1432,7 @@ function signedOut(wipe) {
   store.del(KEY.cache);
   S.verify = [];
   S.synced = 0;
-  if (wipe) { S.queue = []; S.failed = []; S.conflicts = []; S.drafts = {}; S.began = {}; S.where = {}; S.errors = {}; S.open = {}; S.ask = false; S.edits = {}; S.sessions = {}; S.savedAt = {}; S.parked = {}; store.del(KEY.queue); store.del(KEY.me); S.me = ''; }
+  if (wipe) { S.queue = []; S.failed = []; S.conflicts = []; S.drafts = {}; S.began = {}; S.where = {}; S.errors = {}; S.open = {}; S.ask = false; S.edits = {}; S.sessions = {}; S.savedAt = {}; S.parked = {}; S.moved = {}; store.del(KEY.queue); store.del(KEY.me); store.del(USAGE_KEY); S.me = ''; }
   render();
 }
 async function signIn(code, errorEl, button) {
@@ -1289,6 +1448,7 @@ async function signIn(code, errorEl, button) {
       S.me = res.me;
       store.set(KEY.token, res.token);
       store.set(KEY.me, res.me);
+      usageHere();
       render();
       pump();
       /* the screen that was open still needs its own data */
@@ -1445,7 +1605,7 @@ function write(e, v) {
   S.began[e.key] = v;
   e.last = v;
   e.hadProblem = false;
-  if (waiting && waiting.fresh) { waiting.value = v; diskPut(waiting); if (movesDay(waiting)) moveDayTasks(e.id, expect, v); render(true); return; }
+  if (waiting && waiting.fresh) { waiting.value = v; diskPut(waiting); render(true); return; }
   e.writes++;
   enqueue({ action: 'set', table: e.table, id: e.id, field: e.name, value: v, expect: expect, sid: e.sid, quiet: true }, true);
 }
@@ -1705,6 +1865,7 @@ function newWeek() {
 
 /* ===================== screens ===================== */
 function go(route) {
+  S.reveal = null;
   park();
   leaveFields();
   if (S.sheet && S.sheet.kind === 'conflict') S.ask = true;
@@ -1717,10 +1878,11 @@ function go(route) {
   window.scrollTo(0, 0);
   if (needsPeople(route) && !S.people) loadPeople();
   if (route.name === 'history') { S.log = { scope: route.scope || 'data' }; loadLog(); }
+  if (route.name === 'usage' && seesUsage()) loadUsage();
 }
 const openWeek = (id, tab) => {
   const w = V.weekById[id];
-  go({ name: 'week', id: id, tab: tab || (isOver(w) ? 'after' : w && w.date === V.today ? 'during' : 'before') });
+  go({ name: 'week', id: id, tab: tab || (isOver(w) ? 'after' : onNow(w) ? 'during' : 'before') });
 };
 const title = (text, sub, action) => h('div', { class: 'title' }, h('div', {}, h('h1', {}, text), sub ? h('p', { class: 'sub' }, sub) : null), action || null);
 
@@ -1733,7 +1895,7 @@ function weekState(w) {
   if (w.status === 'cancelled') return ['בוטל', ''];
   if (w.status === 'held') return summaryFilled(w.id) ? ['סוכם', 'ok'] : ['התקיים', 'soft'];
   if (!w.date) return ['טרם נקבע', ''];
-  if (w.date < V.today) return ['מחכה לעדכון', 'warn'];
+  if (w.date < V.today && isOver(w)) return ['מחכה לעדכון', 'warn'];
   const b = beforeTasks(w.id);
   return b.length && b.every(t => t.done) ? ['מוכן', 'ok'] : ['מתוכנן', ''];
 }
@@ -1762,16 +1924,26 @@ function fold(key, items, limit) {
 const HERO = ['title', 'number', 'date', 'location', 'guest', 'arrive', 'start', 'end', 'lead_ids'];
 const ITEM = 'להביא';   /* a task with this timing is a thing someone brings */
 const minutesOf = s => { const m = /(\d{1,2})[:.](\d{2})/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : null; };
-/* over: a later date, or past its end time on the day. No readable end means the day lasts until midnight */
+/* ends after midnight: an end earlier than the start, in the small hours */
+const pastMidnight = a => { const from = minutesOf(a.start), to = minutesOf(a.end); return from !== null && to !== null && to < from && to <= 360; };
+/* over: past its end time, on its day or the night after. No readable end means the day lasts until midnight */
 function isOver(w) {
   if (!w || !w.date || w.date > V.today) return false;
-  if (w.date < V.today) return true;
   const a = arrival(w), end = unread(w, 'end') ? null : minutesOf(a.end), start = minutesOf(a.start);
+  if (end !== null && pastMidnight(a)) {
+    const last = addDays(w.date, 1);
+    return last < V.today || (last === V.today && minutesOf(clock(Date.now())) >= end);
+  }
+  if (w.date < V.today) return true;
   return end !== null && !(start !== null && end <= start) && minutesOf(clock(Date.now())) >= end;
 }
-/* the meeting on screen: today's until it ends, else the next one */
-const dayWeek = () => V.weeks.find(w => w.date === V.today && w.status !== 'cancelled' && !isOver(w))
-  || V.weeks.filter(w => w.status === 'planned' && w.date && w.date >= V.today && !isOver(w)).sort((a, b) => a.date.localeCompare(b.date))[0] || null;
+/* today's meeting, or last night's while it still runs */
+const onNow = w => Boolean(w && w.date) && (w.date === V.today || (w.date < V.today && !isOver(w)));
+const startOf = w => w.date + ' ' + (arrival(w).start || '');
+const byTime = (a, b) => startOf(a).localeCompare(startOf(b));
+/* the meeting on screen: today's until it ends, else the next one; two on a day go by their time */
+const dayWeek = () => V.weeks.filter(w => w.date && w.date <= V.today && w.status !== 'cancelled' && !isOver(w)).sort(byTime)[0]
+  || V.weeks.filter(w => w.status === 'planned' && w.date && w.date > V.today).sort(byTime)[0] || null;
 /* on the meeting day itself; the rest is preparation ahead or follow up */
 function isDayTask(t, w) {
   if (t.phase === 'after') return false;
@@ -1793,14 +1965,17 @@ const isMine = t => (t.owner_ids || []).indexOf(S.me) >= 0;
 /* "one more person needed" holds until a second name is on the row */
 const needsOwner = t => /^חסר (עוד )?אחראי/.test(t.note || '') && t.owner_ids.length < 2;
 /* what is going on at this minute of the meeting day, and what comes after */
-function nowNext(rows) {
-  const n = minutesOf(clock(Date.now()));
+function nowNext(rows, w) {
+  const a = arrival(w), night = pastMidnight(a), last = minutesOf(a.end);
+  /* past midnight the small hours come after the evening, not before it */
+  const at = m => night && m !== null && m <= last ? m + 1440 : m;
+  const n = at(minutesOf(clock(Date.now())));
   const timed = rows.filter(t => t.timing !== ITEM && /^\s*\d/.test(t.timing || ''));
-  const starts = timed.map(t => minutesOf(t.timing));
+  const starts = timed.map(t => at(minutesOf(t.timing)));
   const now = timed.filter((t, i) => {
     const range = /[-–—]\s*(\d{1,2}[:.]\d{2})/.exec(t.timing);
     const later = starts.filter(s => s > starts[i]);
-    const end = range ? minutesOf(range[1]) : later.length ? Math.min(...later) : starts[i] + 30;
+    const end = range ? at(minutesOf(range[1])) : later.length ? Math.min(...later) : starts[i] + 30;
     return starts[i] <= n && n < end;
   });
   const ahead = starts.filter(s => s > n);
@@ -1821,19 +1996,19 @@ function stepRow(t, on, bare) {
 }
 const quickLine = w => openAdd('tasks', ['title', 'timing', 'owner_ids'], { week_id: w.id, offset_days: 0, phase: 'during' }, 'שורה ללוז');
 const dayActions = w => h('div', { class: 'actions' }, btn('הדבקת לו״ז', () => openPaste(w.id), 'primary sm', { 'data-k': 'paste:' + w.id }), btn('+ שורה', () => quickLine(w), 'sm'),
-  S.route.name === 'home' ? btn('לכרטיס המפגש', () => openWeek(w.id, w.date === V.today ? 'during' : 'before'), 'quiet sm') : null);
+  S.route.name === 'home' ? btn('לכרטיס המפגש', () => openWeek(w.id, onNow(w) ? 'during' : 'before'), 'quiet sm') : null);
 function runCard(w) {
   const rows = dayRows(w).filter(t => t.timing !== ITEM);
   const mine = !!S.open.dayMine;
   const shown = mine ? rows.filter(isMine) : rows;
-  const live = w.date === V.today ? nowNext(rows) : { now: [], next: [] };
+  const live = onNow(w) ? nowNext(rows, w) : { now: [], next: [] };
   const open_ = rows.filter(t => !t.owner_ids.length).length;
   const loose = shown.filter(t => dayKey(t).indexOf('9999') === 0);
   const timed = shown.filter(t => loose.indexOf(t) < 0);
   const row = t => stepRow(t, live.now.indexOf(t) >= 0);
   const line = (label, list) => list.length ? h('p', {}, h('b', {}, label + ' '), list.map(t => t.title + ' (' + ownersText(t.owner_ids) + ')').join(' · ')) : null;
   return h('section', { class: 'card', id: 'todo' }, h('header', {}, h('h2', {}, 'לוז המפגש'),
-      h('div', { class: 'seg' }, opt('כולם', !mine, () => { S.open.dayMine = false; render(); }), opt('שלי', mine, () => { S.open.dayMine = true; render(); }))),
+      h('div', { class: 'seg by-owner' }, opt('כולם', !mine, () => { S.open.dayMine = false; render(); }), opt('שלי', mine, () => { S.open.dayMine = true; render(); }))),
     live.now.length || live.next.length ? h('div', { class: 'nownext' }, line('עכשיו:', live.now), line('הבא' + (live.next.length ? ' ' + live.next[0].timing.slice(0, 5) : '') + ':', live.next)) : null,
     shown.length ? [timed.length ? h('div', { class: 'list' }, timed.map(row)) : null, loose.length ? [timed.length ? h('h3', { class: 'bring' }, 'בלי שעה') : null, h('div', { class: 'list' }, loose.map(row))] : null] : h('p', { class: 'empty' }, rows.length ? 'אין שורות שלך בלוז.' : 'עוד אין לוז ליום הזה. מדביקים את ההודעה מהווטסאפ.'),
     mine && open_ ? h('p', { class: 'tiny' }, open_ + ' שורות בלי אחראי, מופיעות תחת "כולם".') : null,
@@ -1860,24 +2035,51 @@ function timeValue(w, name, label) {
   if (bad) el.classList.add('unread');
   return el;
 }
+const PUT_AWAY = 'fl.closed';
+const lastMeetings = () => { const over = V.weeks.filter(w => w.status !== 'cancelled' && isOver(w)).sort(byTime).reverse(); return over.filter(w => w.date === over[0].date); };
+function lastCard(w, i) {
+  if ((store.get(PUT_AWAY) || []).indexOf(w.id) >= 0) return null;
+  const tonight = w.date === V.today, held = w.status === 'held', at = i ? ':' + w.id : '';
+  const att = counts(w).att;
+  const marked = att.active - att.unknown;
+  const arrived = att.source === 'marks' || att.source === 'manual' || att.source === 'both';
+  const scored = liveOrBlank('scores', w.id + ':' + S.me).score !== null;
+  const summed = summaryFilled(w.id);
+  const spent = liveRows_(V.T.expenses).filter(e => e.week_id === w.id).length;
+  const toCard = text => btn(text, () => openWeek(w.id, 'after'), 'quiet sm', { 'data-k': (tonight ? 'today' : 'last') + at });
+  if (held && arrived && scored && summed) {
+    return tonight ? h('section', { class: 'card last-meeting' }, h('div', { class: 'foot' }, h('b', {}, 'המפגש של היום נסגר ✓'), toCard('לכרטיס'))) : null;
+  }
+  const chip = (done, text) => h('span', { class: 'chip ' + (done ? 'ok' : 'warn') }, text);
+  const step = (id, label, done, text) => h('button', { type: 'button', class: 'step-row', 'data-step': id, 'data-k': 'step-last:' + id + at,
+    onclick: () => { openWeek(w.id, 'after'); S.reveal = id; render(); } }, h('span', {}, label), chip(done, text));
+  return h('section', { class: 'card last-meeting' },
+    h('header', {}, h('h2', {}, tonight ? 'המפגש של היום' : 'המפגש האחרון'), h('span', { class: 'tiny' }, weekName(w) + ' · ' + shortDate(w.date))),
+    h('div', { class: 'step-row', 'data-step': 'held' }, h('span', {}, held ? 'התקיים' : 'המפגש התקיים?'),
+      held ? chip(true, '✓') : btn('התקיים', () => setField('weeks', w.id, 'status', 'held'), 'primary sm', { 'data-k': 'held:' + w.id })),
+    !held && marked > 0 ? h('p', { class: 'small over' }, 'הנוכחות שסומנה עוד לא נספרת באחוזים של אף אחד. לוחצים "התקיים" והיא נספרת.') : null,
+    step('att', 'נוכחות', arrived, arrived ? 'הגיעו ' + att.attended : att.source === 'partial' ? 'חלקי: סומנו ' + marked + ' מתוך ' + att.active : 'חסר'),
+    step('score', 'הציון שלי', scored, scored ? 'ניתן' : 'חסר'),
+    step('sum', 'סיכום', summed, summed ? 'מולא' : 'חסר'),
+    step('exp', 'הוצאות', spent > 0, spent ? spent + ' שורות' : 'לא נרשמו'),
+    h('div', { class: 'foot' }, toCard('לכרטיס המפגש'),
+      btn('לא להציג שוב', () => { store.set(PUT_AWAY, (store.get(PUT_AWAY) || []).concat(w.id).slice(-30)); render(); }, 'quiet sm')));
+}
 function screenHome() {
   const w = dayWeek();
-  /* the evening of the meeting: one tap back to it, for attendance, expenses and the summary */
-  const ended = V.weeks.find(x => x.date === V.today && x.status !== 'cancelled' && isOver(x));
-  const back = ended ? h('button', { type: 'button', class: 'card link', 'data-k': 'today', onclick: () => openWeek(ended.id, 'after') },
-    h('b', {}, 'המפגש של היום'), h('span', {}, 'נוכחות, הוצאות וסיכום'), h('span', { 'aria-hidden': 'true' }, '‹')) : null;
+  const back = lastMeetings().map(lastCard);
   const ahead = aheadTasks().filter(t => !t.done && isMine(t));
   const late = ahead.filter(t => t.dueOn && t.dueOn < V.today).length;
   const link = h('button', { type: 'button', class: 'card link', 'data-k': 'ahead', onclick: () => go({ name: 'forward' }) },
     h('b', {}, ahead.length + ' משימות קדימה שלי'), late ? h('span', { class: 'over' }, late + ' באיחור') : null, h('span', { 'aria-hidden': 'true' }, '‹'));
-  if (!w) return [back, h('section', { class: 'hero' }, h('p', { class: 'eyebrow' }, 'מועדון ' + (setting('club_name') || '')), h('h1', {}, 'אין מפגש מתוכנן'), h('p', { class: 'meta' }, 'קובעים תאריך לאחד השבועות במפה.'), h('div', { class: 'actions', style: 'margin-top:16px' }, btn('למפת השבועות', () => go({ name: 'map' }), 'primary'))), link];
+  if (!w) return [...back, h('section', { class: 'hero' }, h('p', { class: 'eyebrow' }, 'מועדון ' + (setting('club_name') || '')), h('h1', {}, 'אין מפגש מתוכנן'), h('p', { class: 'meta' }, 'קובעים תאריך לאחד השבועות במפה.'), h('div', { class: 'actions', style: 'margin-top:16px' }, btn('למפת השבועות', () => go({ name: 'map' }), 'primary'))), link];
   const hero = h('section', { class: 'hero day' },
-    h('p', { class: 'eyebrow' }, w.date === V.today ? 'היום המפגש' : 'המפגש הקרוב · ' + relDay(w.date)),
+    h('p', { class: 'eyebrow' }, onNow(w) ? 'היום המפגש' : 'המפגש הקרוב · ' + relDay(w.date)),
     h('h1', { class: (w.title || '').length > 36 ? 'long' : null }, tv('weeks', w, 'title', w.title || weekName(w))),
     h('p', { class: 'meta line' }, tv('weeks', w, 'number', weekName(w)), tv('weeks', w, 'date', longDate(w.date)), tv('weeks', w, 'location', w.location || 'מיקום לא נקבע')),
     h('div', { class: 'times' }, timeValue(w, 'arrive', 'הכנות מ-'), timeValue(w, 'start', 'התכנסות'), timeValue(w, 'end', 'סיום')),
     h('p', { class: 'meta line' }, tv('weeks', w, 'guest', w.guest ? 'אורח: ' + w.guest : 'אורח לא נקבע'), tv('weeks', w, 'lead_ids', 'מוביל: ' + (w.lead_ids.length ? listNames(w.lead_ids) : 'עוד לא נקבע'))));
-  return [back, h('div', { class: 'cols' }, h('div', {}, hero, edits('weeks', w, HERO), runCard(w)), h('div', {}, bringCard(w), link))];
+  return [...back, h('div', { class: 'cols' }, h('div', {}, hero, edits('weeks', w, HERO), runCard(w)), h('div', {}, bringCard(w), link))];
 }
 
 /* ---- "paste the plan": plain rules over the message sent on WhatsApp. What is unclear is marked, never guessed. ---- */
@@ -1915,6 +2117,8 @@ const isHeading = line => /ציוד|מי מביא/.test(line) && line.replace(/[
 /* a line that opens a meeting: "לוז ...", or "מפגש 9" alone or with its date */
 const MEETING = /^(לו["״'׳]{0,2}ז(?![א-ת])|מפגש\s*\d+(?:\s*[-–—,]?\s*\(?\s*\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?\s*\)?)?\s*:?$)/;
 const CLOSING = /^(תודה|נתראה|בהצלחה|יאללה|אוהב|בברכה|נשיקות|תהנו|תיהנו|שבת שלום|לילה טוב|ערב טוב|יום טוב|שבוע טוב)/;
+/* thanks or goodbye said to people, however long */
+const TO_ALL = /(?<![א-ת])(לכם|לכולם|כולם|ונתראה|להתראות|רבה|צוות)(?![א-ת])/;
 /* one message holding the plans of two meetings is never mixed: the parts, to choose from */
 function meetingsIn(lines) {
   const heads = [];
@@ -1924,6 +2128,15 @@ function meetingsIn(lines) {
     if (id && !heads.some(x => x.id === id[1])) heads.push({ id: id[1], at: i, name: line });
   });
   return heads.length < 2 ? null : heads.map((x, k) => ({ name: x.name, text: lines.slice(k ? x.at : 0, k + 1 < heads.length ? heads[k + 1].at : lines.length).join('\n') }));
+}
+/* "guest lecturer: <name>" names a guest who may share a manager's first name: said, not assigned */
+const GUEST = /^ה?(מרצה|מרצת|מרצים|אורח|אורחת|אורחים|דובר|דוברת|יזם|יזמת|יזמים)(\s+\S+){0,3}$/;
+const GREETING = /^(?:(?:היי+|הי|שלום|בוקר טוב|צהריים טובים|ערב טוב|אהלן|מה נשמע|מה קורה)(?![א-ת])|(?:חברים|צוות|יקרים)\s*(?:[,!:]|$))/;
+/* names written at the end, in brackets or after a dash; anything else there stays part of the task */
+function namedAtEnd(text, managers) {
+  const m = /^(.*\S)\s*\(([^()]+)\)\s*\.?$/.exec(text) || /^(.*\S)\s+[-–—]\s*([^-–—]+?)\s*\.?$/.exec(text);
+  const who = m && readNames(m[2], managers);
+  return who ? { what: m[1].trim(), who: who } : null;
 }
 function parsePlan(text, managers) {
   const plan = { heads: [], times: {}, number: null, rows: [] };
@@ -1941,6 +2154,8 @@ function parsePlan(text, managers) {
     /* a blank line ends a name's block, once something stood under the name */
     if (!line) { if (holder && holder.used) holder = null; return; }
     const timed = TIMED.exec(line);
+    /* the hello that opens a message */
+    if (!timed && !plan.rows.length && GREETING.test(line) && !/:\s*\S/.test(line) && !managers.some(m => line.indexOf(m.name) >= 0)) { plan.heads.push(line); return; }
     if (!timed && !plan.rows.length && (/^לו.{0,2}ז/.test(line) || MEETING.test(line))) {
       const n = /מפגש\s*(\d+)/.exec(line);
       plan.number = n ? +n[1] : null;
@@ -1978,7 +2193,9 @@ function parsePlan(text, managers) {
         holder = null;
         return bring(things(words.slice(n).join(' ').replace(/^[-–—]+\s*/, '')), readNames(words.slice(0, n).join(' '), managers));
       }
-      if (CLOSING.test(line) && (words.length <= 3 || /!$/.test(line))) { holder = null; plan.heads.push(line); return; }
+      if (CLOSING.test(line) && (words.length <= 3 || /!$/.test(line) || TO_ALL.test(line))) { holder = null; plan.heads.push(line); return; }
+      const end = colon < 0 ? namedAtEnd(line, managers) : null;
+      if (end) { holder = null; return bring(things(end.what), end.who); }
       if (holder && colon < 0) { holder.used = true; return bring(things(line), holder); }
       holder = null;
       return add({ title: line, item: true, flags: ['לא זוהה אחראי'] });
@@ -2014,10 +2231,12 @@ function parsePlan(text, managers) {
       const aside = /\s*\(([^)]*)\)\s*$/.exec(after);
       const second = first ? null : readNames(aside ? after.slice(0, aside.index) : after, managers);
       if (first && after) { title = after; owners = first.owners; missing = first.missing; note = first.lead.join(' '); }
-      /* "guest lecturer: <name>" names a guest who may share a manager's first name: said, not assigned */
-      else if (second && /^ה?(מרצה|מרצת|מרצים|אורח|אורחת|אורחים|דובר|דוברת|יזם|יזמת|יזמים)(\s+\S+){0,3}$/.test(before.trim())) flags.push('לבדוק אם ' + second.owners.map(id => managers.find(m => m.id === id).name).join(', ') + ' אחראי');
+      else if (second && GUEST.test(before.trim())) flags.push('לבדוק אם ' + second.owners.map(id => managers.find(m => m.id === id).name).join(', ') + ' אחראי');
       else if (second) { title = before.trim(); owners = second.owners; missing = second.missing; note = aside ? '(' + aside[1] + ')' : ''; }
     } else if (/^כולם(\s|$)/.test(rest)) owners = managers.filter(m => m.active).map(m => m.id);
+    const end = !owners.length && !missing ? namedAtEnd(title, managers) : null;
+    if (end && GUEST.test(end.what)) flags.push('לבדוק אם ' + end.who.owners.map(id => managers.find(m => m.id === id).name).join(', ') + ' אחראי');
+    else if (end) { title = end.what; owners = end.who.owners; missing = end.who.missing; }
     if (missing) { flags.push('חסר אחראי'); note = ('חסר עוד אחראי. ' + note).trim(); }
     add({ title: title, time: time, owners: owners, note: note, flags: flags });
   });
@@ -2070,10 +2289,22 @@ function readPaste(sh, text) {
   sh.dead = {};
   V.T.tasks.forEach(t => { if (t.deleted) sh.dead[t.id] = true; });
   sh.shown = meetingTimes(sh.id);
+  used('paste.preview');
   render();
 }
 const meetingTimes = id => { const w = V.weekById[id] || {}; return { arrive: w.arrive, start: w.start, end: w.end }; };
 /* what a row would change on the board: empty for a new line or one already there */
+/* a new line that says what a row from the template already says: warned, never merged */
+const PLAIN = ['של', 'את', 'עם', 'על', 'כל', 'לפני', 'אחרי', 'מפגש', 'למפגש', 'ביום', 'זמן'];
+const wordsOf = s => flat(s).split(' ').map(x => x.length > 3 ? x.replace(/^[וה]/, '') : x).filter(x => x.length > 2 && PLAIN.indexOf(x) < 0);
+function likeTemplate(title, weekId) {
+  const mine = wordsOf(title.split(':').pop());
+  return V.tasks.find(t => {
+    if (t.week_id !== weekId || !t.template_id) return false;
+    const theirs = wordsOf(t.title), shared = mine.filter(x => theirs.indexOf(x) >= 0).length;
+    return shared > 0 && shared / Math.min(mine.length, theirs.length) >= 0.5;
+  }) || null;
+}
 const changeOf = r => r.match && !r.same ? [r.match, r.was.owners.join(','), r.was.time].join('|') : '';
 /* the toast of one paste: "added" only once the sheet has them, and undo only of what this phone made */
 function sayPaste(batch, waiting) {
@@ -2084,6 +2315,7 @@ function sayPaste(batch, waiting) {
   showToast(count + (batch.changed ? ', עודכנו ' + batch.changed : '') + (already ? '. ' + already + ' כבר היו בלוז ולא נוספו שוב' : ''), made.length ? 'ביטול' : null, () => {
     hideToast();
     S.paste = null;
+    used('fail.paste_undone');
     batch.ids.filter(id => !S.existed[id]).forEach(id => removeRow('tasks', id, true));
   });
   S.paste = pending ? batch : null;
@@ -2112,8 +2344,8 @@ async function addPlan(sh) {
   if (!w || w.deleted) return render();
   /* against what is there now, including what another phone did since the preview */
   const byId = {};
-  V.T.tasks.concat(res ? res.tables.tasks : []).forEach(t => { byId[t.id] = t; });
-  const tasks = Object.keys(byId).map(id => byId[id]);
+  const tasks = V.T.tasks;
+  tasks.forEach(t => { byId[t.id] = t; });
   const before = plan.rows.map(r => ({ on: r.on && !r.same, change: changeOf(r) }));
   matchPlan(plan, sh.id, tasks);
   let already = 0, asked = 0;
@@ -2155,10 +2387,11 @@ async function addPlan(sh) {
     if (r.note) row.note = r.note;
     delete S.existed[id];
     added.push(id);
-    addRow('tasks', row, true);
+    enqueue({ action: 'add', table: 'tasks', row: row, quiet: true, again: first });
   });
   delete S.drafts['new:paste'];
   S.sheet = null;
+  used('paste.add');
   render();
   sayPaste({ ids: added, changed: changed, already: already }, !res);
 }
@@ -2185,6 +2418,8 @@ function pasteSheet(sh) {
     const flags = r.flags.concat(!r.owners.length && !r.flags.some(f => /אחראי/.test(f)) ? ['בלי אחראי'] : [])
       .concat(!r.item && /^\d/.test(r.time.trim()) && !/^([01]?\d|2[0-3])[:.][0-5]\d(\s*-\s*([01]?\d|2[0-3])[:.][0-5]\d)?$/.test(r.time.trim()) && r.flags.indexOf('שעה לא ברורה') < 0 ? ['שעה לא ברורה'] : [])
       .concat(removing(r) ? ['מוריד אחראי'] : []).concat(r.gone ? ['נמחק בינתיים'] : []);
+    const twin = r.match ? null : likeTemplate(r.title, sh.id);
+    if (twin) flags.push('דומה לשורה מהתבנית');
     return h('div', { class: 'prow' + (r.on ? '' : ' off') + (flags.length ? ' unclear' : ''), 'data-row': r.seq },
       h('div', { class: 'ph1' }, h('button', { type: 'button', class: 'tick', role: 'checkbox', 'aria-checked': r.on ? 'true' : 'false', 'aria-label': 'להוסיף: ' + r.title, disabled: r.same, onclick: () => { r.on = !r.on; render(); } }, h('i', {}, '✓')),
         h('textarea', { class: 'ptitle', rows: '1', 'data-k': 'plan:title:' + r.seq, 'aria-label': 'מה', value: r.title, oninput: e => { r.title = e.target.value; } })),
@@ -2193,6 +2428,7 @@ function pasteSheet(sh) {
       r.same || r.match || flags.length ? h('div', { class: 'ph1' }, r.same ? h('span', { class: 'chip ok' }, 'כבר קיים') : r.match ? h('span', { class: 'chip soft' }, 'יעדכן שורה קיימת') : null,
         flags.map(f => h('span', { class: 'chip warn' }, f))) : null,
       r.match && !r.same ? h('p', { class: 'tiny' }, 'עכשיו בלוח: ' + [r.item ? '' : r.was.time, ownersText(r.was.owners)].filter(Boolean).join(' · ')) : null,
+      twin ? h('p', { class: 'tiny' }, 'בלוח כבר: ' + twin.title) : null,
       r.note ? h('p', { class: 'tiny' }, r.note) : null);
   };
   return h('div', { class: 'fields' },
@@ -2211,7 +2447,7 @@ function screenForward() {
   const all = !!S.open.fwdAll, dates = !!S.open.fwdList, done = !!S.open.fwdDone;
   const tasks = aheadTasks().filter(t => (done || !t.done) && (all || isMine(t)));
   const seg = h('div', { class: 'actions fwd' },
-    h('div', { class: 'seg' }, opt('שלי', !all, () => { S.open.fwdAll = false; render(); }), opt('של כולם', all, () => { S.open.fwdAll = true; render(); })),
+    h('div', { class: 'seg by-owner' }, opt('שלי', !all, () => { S.open.fwdAll = false; render(); }), opt('של כולם', all, () => { S.open.fwdAll = true; render(); })),
     h('div', { class: 'seg' }, opt('ציר זמן', !dates, () => { S.open.fwdList = false; render(); }), opt('לפי תאריך', dates, () => { S.open.fwdList = true; render(); })),
     btn(done ? 'להסתיר מה שבוצע' : 'להציג גם מה שבוצע', toggle('fwdDone'), 'quiet sm', { 'data-k': 't:fwdDone' }));
   const head = title('קדימה', all ? 'כל מה שצריך להכין לקראת המפגשים.' : 'מה שעליך להשלים, ועד מתי.');
@@ -2266,15 +2502,14 @@ function screenMap() {
     const st = weekState(w);
     const bw = V.budget.by_week.find(x => x.week_id === w.id);
     const calc = V.weekCalc[w.id];
-    const serverCalc = S.snap.computed && S.snap.computed.weeks[w.id];
-    const att = S.people ? calc.attendance : (serverCalc ? serverCalc.attendance : null);
+    const att = counts(w).att;
     return h('div', { class: 'wk type-' + weekType(w) + (w.id === nextId ? ' next' : ''), role: 'button', tabindex: '0', 'data-week': w.id, onclick: () => openWeek(w.id),
       onkeydown: e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); openWeek(w.id); } } },
       h('div', { class: 'hd' }, h('b', {}, weekName(w) + ' · ' + (w.date ? longDate(w.date) : 'טרם נקבע'))),
       h('div', { class: 't' }, w.title || 'בלי נושא עדיין'),
       w.guest ? h('div', { class: 'g' }, w.guest) : null,
       h('div', { class: 'ft' }, h('span', { class: 'chip ' + st[1] }, st[0]), typeChip(w),
-        att && att.attended !== null && att.source !== 'none' ? h('span', { class: 'chip' }, 'הגיעו ' + att.attended + (att.source === 'partial' ? ' לפחות' : '')) : null,
+        att.attended !== null && att.source !== 'none' ? h('span', { class: 'chip' }, 'הגיעו ' + att.attended + (att.source === 'partial' ? ' לפחות' : '') + (att.marks ? ' · סומנו ' + att.marks.came + ' מתוך ' + att.marks.of : '')) : null,
         calc.score_avg !== null ? h('span', { class: 'chip' }, 'ציון ', nbox(calc.score_avg.toFixed(1))) : null,
         pend(w),
         bw && bw.spent ? h('span', { class: 'money' }, money(bw.spent)) : bw && bw.planned ? h('span', { class: 'money muted' }, 'תכנון ', money(bw.planned)) : null));
@@ -2282,7 +2517,7 @@ function screenMap() {
   const isHolder = w => !w.date && !w.title && !w.guest;
   const waiting = [];
   const action = (text, w, ...buttons) => waiting.push(h('div', { class: 'row' }, h('div', { class: 'main' }, h('span', { class: 't' }, text), h('span', { class: 's' }, weekName(w) + ' · ' + shortDate(w.date))), h('div', { class: 'actions' }, buttons)));
-  V.weeks.filter(x => x.status === 'planned' && x.date && x.date < V.today).forEach(x => action('התקיים המפגש?', x,
+  V.weeks.filter(x => x.status === 'planned' && x.date && x.date < V.today && isOver(x)).forEach(x => action('התקיים המפגש?', x,
     btn('התקיים', () => setField('weeks', x.id, 'status', 'held'), 'sm primary'), btn('בוטל', () => setField('weeks', x.id, 'status', 'cancelled'), 'sm')));
   V.weeks.filter(x => x.status === 'held' && !summaryFilled(x.id)).forEach(x => action('חסר סיכום', x, btn('למילוי', () => openWeek(x.id, 'after'), 'sm')));
   V.weeks.filter(x => x.status === 'held' && liveOrBlank('scores', x.id + ':' + S.me).score === null).forEach(x => action('הציון שלך חסר', x, btn('לדרג', () => openWeek(x.id, 'after'), 'sm')));
@@ -2359,9 +2594,9 @@ function weekExpenses(w) {
   const rows = liveRows_(V.T.expenses).filter(e => e.week_id === w.id);
   const bw = V.budget.by_week.find(x => x.week_id === w.id) || { spent: 0, planned: 0 };
   const sum = (label, v) => h('button', { type: 'button', class: 'tv', 'data-k': 'sum:' + label + w.id, onclick: () => openCalc('week', w.id) }, h('span', {}, label + ' ', money(v)));
-  return card([h('h2', {}, 'הוצאות'), btn('+ הוצאה', () => newExpense(w.id), 'primary sm')],
+  return withId('exp', card([h('h2', {}, 'הוצאות'), btn('+ הוצאה', () => newExpense(w.id), 'primary sm')],
     h('p', { class: 'small muted line' }, sum('בפועל', bw.spent), sum('מתוכנן', bw.planned)),
-    rows.length ? h('div', { class: 'list' }, rows.map(e => expenseRow(e))) : h('p', { class: 'empty' }, 'עוד לא נרשמו הוצאות למפגש.'));
+    rows.length ? h('div', { class: 'list' }, rows.map(e => expenseRow(e))) : h('p', { class: 'empty' }, 'עוד לא נרשמו הוצאות למפגש.')));
 }
 function peopleGate(render_) {
   if (S.people) return render_();
@@ -2385,18 +2620,25 @@ function counts(w) {
   const att = Object.assign({}, (S.people || !server ? V.weekCalc[w.id] : server).attendance);
   const s = liveOrBlank('summaries', w.id);
   const from = {};
+  /* everyone on the list is marked, but the list is far shorter than the head count typed by hand: it is not the whole room */
+  const typed_ = Math.max(s.cohort || 0, (s.attended || 0) + (s.absent || 0));
+  if (att.source === 'marks' && att.active < typed_ * 0.75) {
+    att.marks = { came: att.attended, of: att.active };
+    att.source = 'both';
+  }
   COUNTS.forEach(k => {
     if (att.source !== 'marks' && typeof s[k] === 'number') { att[k] = s[k]; from[k] = 'ידני'; }
     else from[k] = att[k] === null || att[k] === undefined ? '' : 'מסימונים';
   });
-  if (att.source !== 'marks' && COUNTS.some(k => from[k] === 'ידני')) att.source = 'manual';
+  if (att.source !== 'marks' && att.source !== 'both' && COUNTS.some(k => from[k] === 'ידני')) att.source = 'manual';
   return { att: att, from: from };
 }
-const SOURCE = { marks: 'לפי הסימונים בשמות', manual: 'לפי מספרים שהוקלדו', partial: 'חלקי, אלה מספרי מינימום', none: 'אין עדיין נתון' };
+const SOURCE = { marks: 'לפי הסימונים בשמות', both: 'לפי מספרים שהוקלדו, הסימונים מכסים רק חלק', manual: 'לפי מספרים שהוקלדו', partial: 'חלקי, אלה מספרי מינימום', none: 'אין עדיין נתון' };
 function countLine(w) {
   const c = counts(w);
-  return h('p', { class: 'small line' }, COUNTS.map(k => h('button', { type: 'button', class: 'tv', 'data-count': k, 'data-k': 'count:' + w.id + k, onclick: () => openCalc('att', w.id) },
-    h('span', {}, (k === 'cohort' ? 'מחזור' : F.summaries[k][0]) + ' ' + (c.att[k] === null || c.att[k] === undefined ? '?' : c.att[k]) + (c.from[k] ? ' · ' + c.from[k] : '')))));
+  return [h('p', { class: 'small line' }, COUNTS.map(k => h('button', { type: 'button', class: 'tv', 'data-count': k, 'data-k': 'count:' + w.id + k, onclick: () => openCalc('att', w.id) },
+    h('span', {}, (k === 'cohort' ? 'מחזור' : F.summaries[k][0]) + ' ' + (c.att[k] === null || c.att[k] === undefined ? '?' : c.att[k]) + (c.from[k] ? ' · ' + c.from[k] : ''))))),
+    c.att.marks ? h('p', { class: 'small muted' }, 'לפי סימונים: ' + c.att.marks.came + ' הגיעו, מתוך ' + c.att.marks.of + ' שברשימה.') : null];
 }
 function attendanceCard(w) {
   return peopleGate(() => {
@@ -2404,21 +2646,22 @@ function attendanceCard(w) {
     const members = liveRows_(V.T.members).filter(m => countsAt_(m, w, V.weekById, marks[w.id + ':' + m.id])).sort((a, b) => a.name.localeCompare(b.name, 'he'));
     const c = weekMarks_(w, liveRows_(V.T.members), marksByKey_(V.T.attendance), V.weekById);
     const used = counts(w);
-    return card([h('h2', {}, 'נוכחות'), btn('כולם הגיעו', () => enqueue({ action: 'mark_all', table: 'attendance', week_id: w.id, state: 'came' }), 'primary sm', { disabled: !c.unknown, title: 'מסמן רק את מי שעוד לא סומן' })],
+    return withId('att', card([h('h2', {}, 'נוכחות'), btn('כולם הגיעו', () => enqueue({ action: 'mark_all', table: 'attendance', week_id: w.id, state: 'came' }), 'primary sm', { disabled: !c.unknown, title: 'מסמן רק את מי שעוד לא סומן' })],
       h('p', { class: 'small' }, h('span', { class: 'chip ok' }, 'הגיעו ' + c.came), ' ', h('span', { class: 'chip bad' }, 'לא הגיעו ' + c.absent), ' ', h('span', { class: 'chip' }, 'לא ידוע ' + c.unknown)),
-      used.att.source === 'marks' ? null : [h('p', { class: 'tiny' }, 'חסרים סימונים. במספרי המפגש: ' + SOURCE[used.att.source]), countLine(w)],
+      w.status === 'planned' && w.date && w.date <= V.today && c.came + c.absent > 0 ? h('p', { class: 'small over' }, 'הנוכחות עוד לא נספרת באחוזי ההגעה. קודם לוחצים "התקיים".') : null,
+      used.att.source === 'marks' ? null : [h('p', { class: 'tiny' }, (used.att.source === 'both' ? '' : 'חסרים סימונים. ') + 'במספרי המפגש: ' + SOURCE[used.att.source]), countLine(w)],
       members.length ? h('div', { class: 'list' }, members.map(m => {
         const a = liveOrBlank('attendance', w.id + ':' + m.id);
         return h('div', { class: 'row', style: 'display:block', 'data-member': m.id }, h('div', { class: 'actions', style: 'justify-content:space-between;margin-bottom:6px' },
           h('b', {}, m.name), h('span', {}, (a.state || 'unknown') === 'unknown' ? h('span', { class: 'tiny' }, 'לא ידוע') : null, pend(a))), markButtons(w.id, m));
       })) : h('p', { class: 'empty' }, 'אין רשומים פעילים למפגש הזה.'),
-      h('div', { class: 'foot' }, btn('מי שינה', () => openLog('attendance', null, 'people'), 'quiet sm')));
+      h('div', { class: 'foot' }, btn('מי שינה', () => openLog('attendance', null, 'people'), 'quiet sm'))));
   });
 }
 function scoresCard(w) {
   const calc = V.weekCalc[w.id];
   const managers = V.managers.filter(m => m.active || rowOf('scores', w.id + ':' + m.id)).sort((a, b) => (b.id === S.me) - (a.id === S.me));
-  return card([h('h2', {}, 'ציון המפגש'), h('button', { type: 'button', class: 'chip soft tv', 'data-k': 'calc:scores', onclick: () => openCalc('scores', w.id) }, h('span', {}, calc.score_avg === null ? 'אין עדיין ציונים' : ['ממוצע ', nbox(String(calc.score_avg))]))],
+  return withId('score', card([h('h2', {}, 'ציון המפגש'), h('button', { type: 'button', class: 'chip soft tv', 'data-k': 'calc:scores', onclick: () => openCalc('scores', w.id) }, h('span', {}, calc.score_avg === null ? 'אין עדיין ציונים' : ['ממוצע ', nbox(String(calc.score_avg))]))],
     managers.map(m => {
       const s = liveOrBlank('scores', w.id + ':' + m.id);
       const key = 'sc:' + s.id;
@@ -2428,7 +2671,7 @@ function scoresCard(w) {
         h('b', {}, m.id === S.me ? 'הציון שלי' : m.name),
         h('span', { class: 'actions' }, pend(stored), m.id !== S.me ? btn([s.score === null ? 'לא דורג' : nbox(String(s.score)), ' ✎'], toggle(key), 'sm') : null)),
         open ? [field('scores', s, 'score', { label: '' }), field('scores', s, 'comment', { placeholder: 'שורה אחת, לא חובה' })] : (s.comment ? h('p', { class: 'small muted' }, s.comment) : null));
-    }));
+    })));
 }
 function summaryCards(w) {
   const s = liveOrBlank('summaries', w.id);
@@ -2439,12 +2682,12 @@ function summaryCards(w) {
   const warn = h('p', { class: 'chip warn', style: 'white-space:normal;border-radius:10px;padding:8px 12px' }, 'הגיליון המשותף פתוח לכל מי שיש לו קישור לתיקייה. לא לכתוב כאן פרטים אישיים על חברים.');
   const questions = [['q_content', 'q_content_note'], ['q_engagement', 'q_engagement_note'], ['q_ops', 'q_ops_note'], ['q_food', 'q_food_note']];
   return [
-    card([h('h2', {}, 'תחקיר'), h('span', { class: 'actions' }, pend(stored))], warn,
-      questions.map(q => [f(q[0], { stack: true }), f(q[1], { label: F.summaries[q[0]][0] + ', פירוט' })]), f('keep'), f('repeat'), f('lessons')),
-    card([h('h2', {}, 'נוכחות ומעקבים'), h('span', { class: 'chip' }, SOURCE[att.source])],
+    withId('sum', card([h('h2', {}, 'תחקיר'), h('span', { class: 'actions' }, pend(stored))], warn,
+      questions.map(q => [f(q[0], { stack: true }), f(q[1], { label: F.summaries[q[0]][0] + ', פירוט' })]), f('keep'), f('repeat'), f('lessons'))),
+    withId('sum-att', card([h('h2', {}, 'נוכחות ומעקבים'), h('span', { class: 'chip' }, SOURCE[att.source])],
       countLine(w),
       COUNTS.map(n => f(n, { label: F.summaries[n][0] + ' (ידני)' })),
-      ['thanks_sent', 'gift_given', 'recap_sent'].map(n => f(n)), f('special'), f('weather'), f('match_pct'), f('success_pct')),
+      ['thanks_sent', 'gift_given', 'recap_sent'].map(n => f(n)), f('special'), f('weather'), f('match_pct'), f('success_pct'))),
     card([h('h2', {}, 'סושיאל'), growth === null ? null : h('button', { type: 'button', class: 'chip tv', 'data-k': 'growth:' + w.id, onclick: () => { const key = 'summaries:' + w.id + ':ig_end'; S.open['edit:' + key] = ''; render(); focusKey(key); } }, h('span', {}, 'גידול ', nbox((growth > 0 ? '+' : '') + growth)))],
       ['post_before', 'post_knowledge', 'post_after', 'post_on_time', 'ig_start', 'ig_end', 'ig_likes', 'ig_comments', 'ig_reach', 'li_followers', 'social_note'].map(n => f(n)),
       h('div', { class: 'foot' }, btn('מי שינה בסיכום', () => openLog('summaries', w.id), 'quiet sm'))),
@@ -2624,7 +2867,7 @@ function calcSheet(sh) {
     return [big(b.upcoming_planned), h('p', { class: 'small muted' }, 'בכל מפגש מתוכנן: מה שתוכנן פחות מה ששולם. לחיצה על מפגש פותחת את המספרים שלו.'),
       h('div', { class: 'list' }, rows.map(r => line(weekName(r.w) + (r.w.title ? ' · ' + r.w.title : ''), money(Math.max(r.x.planned - r.x.spent, 0)), () => openCalc('week', r.w.id))))];
   }
-  if (sh.what === 'after') return [big(b.remaining_after_upcoming), h('div', { class: 'list' },
+  if (sh.what === 'after') return [big(b.remaining_after_upcoming), unplanned() ? h('p', { class: 'small over' }, 'עוד לא נקבע סכום ל-' + unplanned() + ' מפגשים, ולכן לא כל הסכום הזה פנוי.') : null, h('div', { class: 'list' },
     line('נשאר בתקציב', money(b.remaining), () => openCalc('remaining')), line('פחות מתוכנן להמשך', money(b.upcoming_planned), () => openCalc('upcoming')))];
   if (sh.what === 'adj') return [h('h3', {}, 'שורות הוצאה'), expenseList(counted().filter(isFix)), h('h3', {}, 'תוספות'), incomeList()];
   if (sh.what === 'att') {
@@ -2632,6 +2875,7 @@ function calcSheet(sh) {
     const c = counts(w);
     return [h('p', { class: 'small' }, c.att.source === 'marks'
       ? 'כל השמות מסומנים, ולכן המספרים הם לפי הסימונים. מספר שמוקלד כאן לא ישמש. לתיקון משנים את הסימון ליד השם.'
+      : c.att.source === 'both' ? 'ברשימה הרבה פחות שמות מהמספר שהוקלד, ולכן המספר שהוקלד הוא שמוצג, והסימונים לצידו.'
       : 'חסרים סימונים, ולכן מספר שמוקלד כאן הוא זה שמשמש. שדה ריק לוקח את הסימונים שיש.'), countLine(w),
       COUNTS.map(n => field('summaries', s, n, { label: F.summaries[n][0] + ' (ידני)' })),
       h('div', { class: 'actions' }, btn('לסימון לפי שמות', () => openWeek(sh.arg, 'during'), 'sm'))];
@@ -2650,18 +2894,43 @@ function calcSheet(sh) {
     const marks = marksByKey_(V.T.attendance);
     const s = V.attendance.members.find(x => x.member_id === m.id);
     const held = V.weeks.filter(x => x.status === 'held' && x.date && countsAt_(m, x, V.weekById, marks[x.id + ':' + m.id])).reverse();
-    return [h('p', { class: 'calc-n' }, !s || s.percent === null ? 'לא ידוע' : nbox(s.percent + '%')),
+    return [h('p', { class: 'calc-n' }, !s || s.percent === null ? 'לא ידוע' : rate(s)),
       h('p', { class: 'small muted' }, 'נספרים מפגשים שהתקיימו: הגיע/ה מתוך מה שסומן. לא ידוע לא נספר.'),
       held.length ? h('div', { class: 'list' }, held.map(x => h('div', { class: 'row', style: 'display:block', 'data-week-mark': x.id },
         h('div', { class: 'actions', style: 'justify-content:space-between;margin-bottom:6px' }, h('b', {}, weekName(x)), h('span', { class: 'muted small' }, shortDate(x.date))), markButtons(x.id, m)))) : h('p', { class: 'empty' }, 'עוד לא היו מפגשים.')];
   });
   return peopleGate(() => h('div', { class: 'list' }, V.attendance.weeks.map(c => line(weekName(V.weekById[c.week_id]) + ' · ' + c.came + ' מתוך ' + (c.came + c.absent) + (c.unknown ? ', ' + c.unknown + ' לא ידוע' : ''),
-    c.percent === null ? 'לא ידוע' : nbox(c.percent + '%'), () => openWeek(c.week_id, 'during')))));
+    c.percent === null ? 'לא ידוע' : known(c) < 3 ? '' : nbox(c.percent + '%'), () => openWeek(c.week_id, 'during')))));
 }
 
 function fixButton(p) {
   if (!p.id || !F[p.table]) return h('span', { class: 'tiny' }, 'לתקן בגיליון');
   return btn('לתיקון', () => openRow(p.table, p.id, F[p.table][p.field] ? p.field : undefined), 'sm');
+}
+/* coming meetings with nothing planned for them: the free amount still has to pay for those */
+const unplanned = () => V.weeks.filter(w => w.status === 'planned' && !isOver(w) && !((V.budget.by_week.find(x => x.week_id === w.id) || {}).planned > 0)).length;
+/* who is still owed, and for what part of it the form is already in */
+function owedCard() {
+  const spent = counted().filter(e => !isFix(e) && e.amount > 0);
+  const waiting = spent.filter(e => e.refund === 'not_submitted' || e.refund === 'submitted');
+  const unmarked = spent.filter(e => ['not_submitted', 'submitted', 'received', 'no_refund'].indexOf(e.refund) < 0).length;
+  const payers = {};
+  waiting.forEach(e => (payers[e.payer_id || ''] = payers[e.payer_id || ''] || []).push(e));
+  const sum = list => list.reduce((s, e) => s + Math.round(e.amount * 100), 0) / 100;
+  const sendAll = ids => {
+    ids.forEach(id => setField('expenses', id, 'refund', 'submitted', true));
+    showToast(ids.length === 1 ? 'שורה אחת סומנה כהוגשה' : ids.length + ' שורות סומנו כהוגשו', 'ביטול', () => { hideToast(); ids.forEach(id => setField('expenses', id, 'refund', 'not_submitted', true, 'submitted')); });
+  };
+  const el = card(h('h2', {}, 'למי מגיע כמה'), waiting.length ? h('div', { class: 'list' }, Object.keys(payers).sort((a, b) => sum(payers[b]) - sum(payers[a])).map(p => {
+    const open = payers[p].filter(e => e.refund === 'not_submitted'), sent = payers[p].filter(e => e.refund === 'submitted');
+    return h('div', { class: 'item', 'data-payer': p || 'none' }, h('div', { class: 'row' },
+      h('div', { class: 'main' }, h('span', { class: 't' }, p ? mgrName(p) : 'לא ידוע מי שילם'), h('span', { class: 's' },
+        open.length ? h('span', {}, 'לא הוגש ', money(sum(open))) : null, sent.length ? h('span', {}, 'הוגש, מחכה ', money(sum(sent))) : null)),
+      h('div', { class: 'actions' }, h('b', {}, money(sum(payers[p]))), p && open.length ? btn('הכול הוגש', () => sendAll(open.map(e => e.id)), 'sm') : null)));
+  })) : h('p', { class: 'empty' }, 'אין החזרים פתוחים.'),
+  unmarked ? h('p', { class: 'tiny' }, unmarked + ' הוצאות בלי מצב החזר, לא נספרות כאן.') : null);
+  el.classList.add('owed');
+  return el;
 }
 function screenBudget() {
   const b = V.budget;
@@ -2684,7 +2953,7 @@ function screenBudget() {
     h('div', { class: 'big', id: 'remaining' }, num_(money(b.remaining), 'remaining', open('remaining'))),
     h('p', { class: 'meta line' }, num_(['מתוך ', money(b.total)], 'total', open('remaining')), num_(['בסיס ', money(b.base)], 'base', editBase), num_(['תוספות ', money(b.income)], 'income', open('remaining'))), warn,
     h('div', { class: 'meter', role: 'img', 'aria-label': 'הוצאנו, מתוכנן ופנוי' }, h('i', { style: 'width:' + share(b.spent) + '%' }), h('i', { class: 'plan', style: 'width:' + share(b.upcoming_planned) + '%' })),
-    h('div', { class: 'keys' }, num_([h('i', { class: 'a' }), 'הוצאנו ', money(b.spent)], 'spent', open('spent')), num_([h('i', { class: 'b' }), 'מתוכנן להמשך ', money(b.upcoming_planned)], 'upcoming', open('upcoming')), num_([h('i', {}), 'פנוי ', money(b.remaining_after_upcoming)], 'after', open('after'))),
+    h('div', { class: 'keys' }, num_([h('i', { class: 'a' }), 'הוצאנו ', money(b.spent)], 'spent', open('spent')), num_([h('i', { class: 'b' }), 'מתוכנן להמשך ', money(b.upcoming_planned)], 'upcoming', open('upcoming')), num_([h('i', {}), 'פנוי ', money(b.remaining_after_upcoming), unplanned() ? h('span', { class: 'loose' }, unplanned() + ' מפגשים בלי תכנון') : null], 'after', open('after'))),
     fixes ? h('p', { class: 'meta' }, num_('כולל שורות תיקון ידני: ' + fixes, 'adj', open('adj'))) : null,
     mine ? h('p', { class: 'meta' }, num_(['כסף שלך שעוד לא הוגש להחזר: ', money(mine)], 'mine', () => { S.open.refund = 'not_submitted'; render(); const el = document.getElementById('lines'); if (el) el.scrollIntoView({ behavior: 'smooth' }); })) : null,
     h('div', { class: 'actions', style: 'margin-top:16px' }, btn('+ הוצאה', () => newExpense(''), 'primary'), btn('עריכת הבסיס', editBase, 'quiet')));
@@ -2715,7 +2984,7 @@ function screenBudget() {
   const expenses = h('section', { class: 'card', id: 'lines' }, h('header', {}, h('h2', {}, 'כל ההוצאות'), h('span', { class: 'chip' }, lines.length + ' שורות')),
     h('div', { class: 'seg' }, chips.map(c => opt(c[1], filter === c[0], () => { S.open.refund = c[0]; render(); }))),
     lines.length ? h('div', { class: 'list' }, lines.map(e => expenseRow(e, { week: true }))) : h('p', { class: 'empty' }, 'אין הוצאות בסינון הזה.'));
-  return [title('תקציב', 'כמה נשאר, על מה הלך, ומה עוד מחכה.'), h('div', { class: 'cols' }, h('div', {}, hero, baseCard, noteCard, tiles, months, incomeCard), h('div', {}, meetings, expenses))];
+  return [title('תקציב', 'כמה נשאר, על מה הלך, ומה עוד מחכה.'), h('div', { class: 'cols' }, h('div', {}, hero, baseCard, noteCard, tiles, owedCard(), months, incomeCard), h('div', {}, meetings, expenses))];
 }
 
 function waNumber(phone) {
@@ -2762,13 +3031,13 @@ function screenMembers() {
         return h('div', { class: 'row', 'data-member': m.id, 'data-name': m.name, hidden: q ? m.name.indexOf(q) < 0 : false }, h('span',{ class: 'avatar', 'aria-hidden': 'true' }, m.name.charAt(0)),
           h('button', { type: 'button', class: 'main', onclick: () => go({ name: 'member', id: m.id }) }, h('span', { class: 't' }, m.name),
             h('span', { class: 's' }, known(s) ? s.came + ' מתוך ' + known(s) + ' ידועים' : 'עוד אין סימונים', s.unknown ? ' · ' + s.unknown + ' לא ידוע' : '', bd ? h('span', { class: 'chip soft' }, bd) : null, pend(m)), marksDots(m.id)),
-          h('div', { class: 'end' }, pctButton(m, s.percent)));
+          h('div', { class: 'end' }, pctButton(m, s)));
       };
       const active = all.filter(m => m.status !== 'left');
       const left = all.filter(m => m.status === 'left');
       const t = V.attendance.total;
       return [card(null, h('div', { class: 'actions', style: 'justify-content:space-between' },
-          h('button', { type: 'button', class: 'tv', 'data-k': 'calc:held', onclick: () => openCalc('held') }, h('span', {}, h('b', { class: 'pct' }, t.percent === null ? 'לא ידוע' : nbox(t.percent + '%')), h('span', { class: 'small muted' }, ' הגעה כללית, ' + known(t) + ' סימונים ידועים, ' + t.unknown + ' לא ידוע'))),
+          h('button', { type: 'button', class: 'tv', 'data-k': 'calc:held', onclick: () => openCalc('held') }, h('span', {}, h('b', { class: 'pct' }, t.percent === null ? 'לא ידוע' : rate(t)), h('span', { class: 'small muted' }, ' הגעה כללית, ' + known(t) + ' סימונים ידועים, ' + t.unknown + ' לא ידוע'))),
           h('span', { class: 'chip' }, liveRows_(V.T.members).filter(m => m.status !== 'left').length + ' פעילים'))),
         h('input', { type: 'search', placeholder: 'חיפוש לפי שם', 'aria-label': 'חיפוש לפי שם', 'data-k': 'search', autocomplete: 'off', value: S.drafts.search || '', style: 'margin-bottom:12px', oninput: e => { S.drafts.search = e.target.value; filterNames(); } }),
         card(null, active.length ? h('div', { class: 'list' }, active.map(row)) : h('p', { class: 'empty' }, 'עוד אין רשומים. מוסיפים בכפתור למעלה.')),
@@ -2781,7 +3050,7 @@ function screenMember(r) {
     if (!m || m.deleted) return [title(m ? 'הרשום נמחק' : 'לא נמצא'), m ? btn('שחזור', () => restoreRow('members', m.id), 'primary') : null];
     const s = V.attendance.members.find(x => x.member_id === m.id) || { came: 0, absent: 0, unknown: 0, percent: null };
     const weeks = V.weeks.filter(w => w.date && w.date <= V.today && w.status !== 'cancelled' && activeAt(m, w, V.weekById)).reverse();
-    return [title(tv('members', m, 'name', m.name), h('button', { type: 'button', class: 'tv', onclick: () => openCalc('marks', m.id) }, h('span', {}, known(s) ? 'הגיע/ה ל-' + s.came + ' מתוך ' + known(s) + ' ידועים, ' + s.unknown + ' לא ידוע' : 'עוד אין סימונים, ' + s.unknown + ' לא ידוע')), pctButton(m, s.percent)),
+    return [title(tv('members', m, 'name', m.name), h('button', { type: 'button', class: 'tv', onclick: () => openCalc('marks', m.id) }, h('span', {}, known(s) ? 'הגיע/ה ל-' + s.came + ' מתוך ' + known(s) + ' ידועים, ' + s.unknown + ' לא ידוע' : 'עוד אין סימונים, ' + s.unknown + ' לא ידוע')), pctButton(m, s)),
       edits('members', m, ['name']),
       h('div', { class: 'actions', style: 'margin-bottom:12px' }, contactButtons(m, true)),
       h('div', { class: 'cols' }, h('div', {}, card([h('h2', {}, 'פרטים'), h('span', { class: 'actions' }, pend(m))],
@@ -2795,8 +3064,10 @@ function screenMember(r) {
   })];
 }
 
-const pctButton = (m, percent) => h('button', { type: 'button', class: 'tv', 'data-k': 'pct:' + m.id, 'aria-label': 'סימוני הנוכחות של ' + m.name, onclick: () => openCalc('marks', m.id) },
-  h('span', {}, percent === null ? h('span', { class: 'small muted' }, 'לא ידוע') : h('b', { class: 'pct' }, nbox(percent + '%'))));
+/* a percent means something from three marks up; below that the two numbers are said as they are */
+const rate = c => known(c) < 3 ? c.came + ' מתוך ' + known(c) : nbox(c.percent + '%');
+const pctButton = (m, c) => h('button', { type: 'button', class: 'tv', 'data-k': 'pct:' + m.id, 'aria-label': 'סימוני הנוכחות של ' + m.name, onclick: () => openCalc('marks', m.id) },
+  h('span', {}, c.percent === null ? h('span', { class: 'small muted' }, 'לא ידוע') : h('b', { class: 'pct' }, rate(c))));
 
 function contactToday(l) {
   const kept = parkKey({ kind: 'contact', id: l.id, title: 'דיברנו היום · ' + l.name });
@@ -2890,8 +3161,10 @@ function screenManage() {
   const nav = (text, sub, route) => h('button', { type: 'button', class: 'tile text', onclick: () => go(route) }, h('b', {}, text), h('span', {}, sub));
   return [title('ניהול', 'כל ערך ניתן לעריכה, ומה שנמחק אפשר להחזיר.'),
     h('div', { class: 'tiles' }, nav('מי שינה מה', 'עם ביטול', { name: 'history', scope: 'data' }), nav('נמחקו', 'שחזור', { name: 'deleted', scope: 'data' }),
+      seesUsage() ? nav('שימוש', 'מה פותחים בלוח', { name: 'usage' }) : null,
       h('button', { type: 'button', class: 'tile text', onclick: () => { park(); if (S.queue.length || S.failed.length || S.conflicts.length || dirtyKeys().length || Object.keys(S.parked).length) { S.sheet = { kind: 'signout' }; render(); } else signedOut(true); } }, h('b', {}, 'התנתקות'), h('span', {}, mgrName(S.me)))),
     installBox('sm'),
+    h('p', { class: 'tiny' }, 'גרסה ' + PAGE_VERSION),
     section('sec_settings', 'הגדרות', null, () => settings.map(s => field('settings', s, 'value', { label: s.label || s.id }))),
     section('sec_templates', 'תבנית המשימות', templates.length, editList('templates', templates,
       x => [x.title, [ENUMS.applies[x.applies_to], listNames(x.owner_ids), x.timing, x.active ? '' : 'לא פעיל'].filter(Boolean).join(' · ')], ['+ שורה בתבנית', () => openAdd('templates', ['title', 'owner_ids', 'applies_to', 'phase', 'offset_days', 'timing'], { applies_to: 'all', phase: 'before' }, 'שורה חדשה בתבנית')])),
@@ -3146,7 +3419,7 @@ function chrome(content) {
     h('main', {}, h('div', { class: 'wrap' }, content))];
 }
 const SCREENS = { home: screenHome, forward: screenForward, map: screenMap, week: screenWeek, budget: screenBudget, members: screenMembers, member: screenMember, lecturers: screenLecturers, lecturer: screenLecturer,
-  manage: screenManage, history: screenHistory, deleted: screenDeleted };
+  manage: screenManage, history: screenHistory, deleted: screenDeleted, usage: screenUsage };
 function focusKey(k) {
   const el = document.querySelector('[data-k="' + CSS.escape(k) + '"]');
   if (el) el.focus({ preventScroll: false });
@@ -3249,7 +3522,12 @@ function draw() {
     restoreFocus(mark && mark.root === 'app' ? mark : S.opener);
     S.opener = null;
   } else if (mark && (!sheet || mark.root === 'layer')) restoreFocus(mark);
+  /* a step of the last meeting lands on its card, which may arrive only with the private list */
+  const target = S.reveal && document.getElementById(S.reveal);
+  if (target) { S.reveal = null; target.scrollIntoView(); }
+  usageLooked();
 }
+const withId = (id, el) => { el.id = id; return el; };
 
 /* ===================== start ===================== */
 document.addEventListener('pointerdown', () => { held = true; }, true);
@@ -3295,9 +3573,25 @@ window.addEventListener('popstate', e => {
 window.addEventListener('online', () => { S.online = true; paintSync(); nudge(); scheduleRefresh(500); if (needsPeople(S.route) && !S.people) { S.peopleError = ''; loadPeople(); } });
 window.addEventListener('offline', () => { S.online = false; paintSync(); });
 window.addEventListener('beforeunload', e => { if (atRisk()) { e.preventDefault(); e.returnValue = ''; } });
-function refresh() {
+/* a script that offers 'rev' is asked for one number instead of everything. A hand edit in the sheet does not
+   move that number, so everything is still pulled every two minutes. */
+async function unchanged() {
+  const people = needsPeople(S.route);
+  if (!S.snap || !S.rev || S.loadError || (S.snap.features || []).indexOf('rev') < 0 || Date.now() - S.pulled > 120000 || (people && !S.people)) return false;
+  const session = S.session;
+  try {
+    const res = await synced({ action: 'rev', token: S.token });
+    if (session !== S.session) return true;
+    if (!res.ok || res.rev !== S.rev || (people && res.rev !== S.peopleRev)) return false;
+  } catch (e) { return false; }
+  S.synced = Date.now();
+  S.online = true;
+  paintSync();
+  return true;
+}
+async function refresh() {
   newDay();
-  if (hidden() || !S.token || S.queue.length) return;
+  if (hidden() || !S.token || S.queue.length || await unchanged()) return;
   load();
   if (needsPeople(S.route)) loadPeople();
 }
@@ -3324,14 +3618,14 @@ async function newer() {
   } catch (e) { looked = 0; }
 }
 /* leaving for another app sends what is typed, and coming back pulls what the others did */
-document.addEventListener('visibilitychange', () => { if (hidden()) flushEdits(false); else { nudge(); refresh(); newer(); } });
+document.addEventListener('visibilitychange', () => { if (hidden()) { usageHere(true); flushEdits(false); } else { usageHere(); nudge(); refresh(); newer(); } });
 /* pagehide with nothing kept is the app being closed, the last chance for what was emptied on purpose */
 window.addEventListener('pagehide', e => flushEdits(e.persisted === false));
 window.addEventListener('pageshow', newDay);
 setInterval(refresh, 25000);
 setInterval(newDay, 30000);
 /* on a meeting day the clock moves things: "now and next", and past the end time the next meeting */
-function minuteTick() { if (S.token && V && !hidden() && S.route.name === 'home' && V.weeks.some(w => w.date === V.today)) render(true); }
+function minuteTick() { if (S.token && V && !hidden() && S.route.name === 'home' && V.weeks.some(w => w.date === V.today || w.date === addDays(V.today, -1))) render(true); }
 setInterval(minuteTick, 60000);
 
 (function start() {
@@ -3344,6 +3638,7 @@ setInterval(minuteTick, 60000);
   S.conflicts = kept.filter(o => o.stuck === 'conflict');
   if (history.state && history.state.name) { S.route = Object.assign({}, history.state); delete S.route.sheet; }
   try { history.replaceState(S.route, ''); } catch (e) { S.peopleError = ''; }
+  usageHere();                      /* before the first draw, which counts a screen */
   render();
   if (S.token) {
     load().then(pump);
