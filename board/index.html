@@ -383,7 +383,7 @@ main .install{margin:0 0 var(--s3)}
 .views button{min-height:40px;min-width:54px;padding:0 var(--s3);border-radius:8px;font-weight:700;color:var(--ink-2);transition:background .12s}
 .views button[aria-current]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.16)}
 @media (prefers-color-scheme:dark){.views button[aria-current]{background:var(--line-2)}}
-.cal-nav{display:flex;align-items:center;gap:var(--s1);margin-bottom:var(--s2)}
+.cal-nav{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1);margin-bottom:var(--s2)}
 .cal-nav h1{font-size:var(--t4);white-space:nowrap;text-align:center;min-width:6.2em}
 .cal-nav .btn{min-width:40px;padding:0 var(--s2)}
 .cal-nav .end{display:flex;gap:var(--s1);margin-inline-start:auto}
@@ -401,9 +401,10 @@ main .install{margin:0 0 var(--s3)}
 .cal-strip .cal-more{color:var(--ink-2);font-weight:700;border-color:transparent}
 .cal-strip .cal-count{display:none;font-weight:700;background:var(--sunk);border-color:var(--sunk)}
 .cal-strip .third,.cal-strip .cal-more.wide{display:none}
-@media (max-width:759px){
-  .cal-strip.lean button{display:none}
-  .cal-strip.lean .cal-count{display:block}
+.cal-strip{container-type:inline-size}
+@container (max-width:63px){
+  .cal-strip button{display:none}
+  .cal-strip .cal-count{display:block}
 }
 .cal-hours,.cal-day{position:relative}
 .cal-hours span{position:absolute;inset-inline:0;padding-top:2px;text-align:center;font-size:10px;color:var(--ink-3)}
@@ -413,6 +414,7 @@ main .install{margin:0 0 var(--s3)}
 .ev:active{transform:scale(.97)}
 .ev b{display:-webkit-box;-webkit-line-clamp:var(--lines);-webkit-box-orient:vertical;overflow:hidden;max-width:100%;min-width:0;flex:none}
 .ev>bdi{flex:none}
+.ev>bdi,.ev>i{white-space:nowrap}
 .ev small{display:none}
 .ev-club{border-color:var(--accent);background:linear-gradient(var(--accent-soft) var(--mid),var(--accent) var(--mid))}
 .ev-club i{position:absolute;inset-inline:3px;top:var(--mid);font-style:normal;font-weight:700;color:var(--accent-ink)}
@@ -427,9 +429,13 @@ main .install{margin:0 0 var(--s3)}
 .row.meet{border-inline-start:4px solid var(--accent);padding-inline-start:var(--s3)}
 .row.meet.team{border-inline-start-color:var(--campus)}
 @media (max-width:759px){
-  .ev.tight{font-size:10px;padding-inline:1px;letter-spacing:-.3px}
-  .ev-team.tight{border-inline-start-width:2px}
-  .ev.tight>bdi{display:none}
+  .cal-nav{margin-inline:calc(var(--s2) * -1)}
+  .ev{padding-inline:1px;letter-spacing:-.3px}
+  .ev-team,.ev-task.mine{border-inline-start-width:2px}
+  .ev.tight{font-size:10px}
+  .ev>bdi,.ev>i{font-size:10px;letter-spacing:-.3px}
+  .ev-club>i{inset-inline:0;text-align:center}
+  .ev.tight>bdi,.ev.tight>i{display:none}
   .ev.tight b{-webkit-line-clamp:calc(var(--lines) + 1)}
 }
 .cal-now{position:absolute;inset-inline:0;height:2px;background:var(--bad);pointer-events:none;z-index:1}
@@ -777,7 +783,7 @@ const CATEGORIES = ['אוכל וכיבוד','שתייה וקפה', 'אלכוהו
 const TABS = [['home', '▦', 'השבוע'], ['forward', '↗', 'קדימה'], ['map', '▣', 'מפת השבועות'], ['budget', '◇', 'תקציב'], ['members', '✓', 'רשומים'], ['lecturers', '▤', 'מרצים'], ['manage', '⚙\uFE0E', 'ניהול']];
 
 /* ===================== state ===================== */
-const PAGE_VERSION = '1.3';
+const PAGE_VERSION = '1.3.1';
 const KEY = { token: 'fl.token', me: 'fl.me', cache: 'fl.cache', queue: 'fl.queue' };
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
@@ -945,6 +951,7 @@ const listNames = ids => (ids || []).map(mgrName).join(', ');
 function fmtValue(table, field, value, id) {
   if (value === null || value === undefined || value === '' || (Array.isArray(value) && !value.length)) return '';
   const t = typeOf(table, field, id);
+  if (table === 'meetings' && field === 'skip') return dates(value).map(shortDate).join(', ');
   if (t === 'money' || t === 'adjust') return money(value);
   if (t === 'date') return nbox(+value.slice(8, 10) + '.' + +value.slice(5, 7) + '.' + value.slice(0, 4));
   if (t === 'bool') return value ? 'כן' : 'לא';
@@ -1258,6 +1265,7 @@ function conflicted(op, error) {
     later.forEach(o => { op.value = o.value; S.queue.splice(S.queue.indexOf(o), 1); diskDel(o); });
     if (error.row && S.snap && PRIVATE.indexOf(op.table) < 0) replaceRow(S.snap.tables, op.table, error.row);
     else if (PRIVATE.indexOf(op.table) >= 0 && S.people) loadPeople();
+    if (op.table === 'meetings' && op.field === 'skip') return mergeSkip(op, String(error.current || ''));
   }
   op.current = error.current;
   op.stuck = 'conflict';
@@ -1267,6 +1275,13 @@ function conflicted(op, error) {
   diskPut(op);
   needsAnswer();
   if (op.action === 'set' && PRIVATE.indexOf(op.table) >= 0) readCurrent(op);
+}
+/* weeks cancelled or brought back by two managers at once: each change is made on top of the other, nobody is asked */
+function mergeSkip(op, theirs) {
+  const was = dates(op.expect), mine = dates(op.value), now = dates(theirs);
+  const value = now.filter(d => was.indexOf(d) < 0 || mine.indexOf(d) >= 0).concat(mine.filter(d => was.indexOf(d) < 0 && now.indexOf(d) < 0)).sort().join(', ');
+  diskDel(op);
+  if (value !== theirs) enqueue({ action: 'set', table: op.table, id: op.id, field: op.field, value: value, expect: theirs });
 }
 /* A conflict on a private row carries no value: read it, so that keeping mine is never a blind overwrite. */
 async function readCurrent(op) {
@@ -1286,9 +1301,11 @@ function errorText(error) {
   const base = MESSAGES[error.code] || 'השמירה נכשלה';
   return error.code === 'sheet_broken' && error.message ? base + ': ' + error.message : base;
 }
+/* the two refusals of a weekly meeting that have a plain reason */
+const SERIES = { skip: 'אי אפשר לבטל עוד שבועות בסדרה הזאת, הרשימה מלאה. אפשר לסיים את החזרה ולפתוח סדרה חדשה', until: 'החזרה לא יכולה להסתיים לפני המפגש הראשון' };
 function failed(op, error) {
   used('fail.save');
-  op.error = errorText(error);
+  op.error = (op.table === 'meetings' && error.code === 'invalid_value' && SERIES[error.field]) || errorText(error);
   op.stuck = 'failed';
   S.failed.push(op);
   diskPut(op);
@@ -2194,13 +2211,18 @@ const weekStart = d => addDays(d, -new Date(d + 'T00:00:00Z').getUTCDay());
 const calFirst = () => S.route.at || weekStart(V.today);
 const inWeek = (d, first) => Boolean(d) && d >= first && dayDiff(d, first) < 7;
 const canMeet = () => Boolean(S.snap && (S.snap.features || []).indexOf('meetings') >= 0);
-const skipped = m => (m.skip || '').split(',').map(s => s.trim()).filter(Boolean);
+const dates = text => String(text || '').split(',').map(s => s.trim()).filter(Boolean);
+const skipped = m => dates(m.skip);
+/* "cancel this week" is about the week: it holds when the series moves to another day */
+const isSkipped = (m, date) => skipped(m).some(s => weekStart(s) === weekStart(date));
+/* the series' day in the week of `date`, or its first day when it now starts later */
+const seriesDay = (m, date) => m.repeat === 'weekly' ? addDays(m.date, 7 * Math.max(0, Math.ceil(dayDiff(weekStart(date), m.date) / 7))) : m.date;
 /* the day of a meeting in the seven days from `first`, or '' */
 function fallsOn(m, first) {
   let d = m.date;
   if (d && m.repeat === 'weekly') {
     d = addDays(d, 7 * Math.max(0, Math.ceil(dayDiff(first, d) / 7)));
-    if ((m.until && d > m.until) || skipped(m).indexOf(d) >= 0) return '';
+    if ((m.until && d > m.until) || isSkipped(m, d)) return '';
   }
   return inWeek(d, first) ? d : '';
 }
@@ -2289,12 +2311,12 @@ function calBlock(x, lo) {
       (x.kind === 'club' ? ';--mid:' + mid + 'px' : '') }, calOpens(x)),
     h('b', {}, x.name), x.kind === 'task' ? null : nbox(hm(x.from)), x.topic ? h('small', {}, x.topic) : null, mid ? h('i', {}, nbox(hm(x.mid))) : null);
 }
-/* what has no hour, above its day: names where there is room, a count where the column is narrow */
-function calStrip(list, date, lean) {
+/* what has no hour, above its day: names where there is room, a count where the column is narrow (the width decides, in CSS) */
+function calStrip(list, date) {
   const sorted = list.slice().sort((a, b) => a.done - b.done || b.mine - a.mine);
   const all = (cls, text, label) => h('button', { type: 'button', class: cls, 'aria-label': label + ' ב' + longDate(date), onclick: () => openCard('day', '', date) }, text);
   const more = (n, cls) => sorted.length > n ? all('cal-more ' + cls, '+' + (sorted.length - n), 'עוד ' + (sorted.length - n)) : null;
-  return h('div', { class: 'cal-strip' + (lean ? ' lean' : ''), 'data-date': date },
+  return h('div', { class: 'cal-strip', 'data-date': date },
     sorted.slice(0, 3).map((x, i) => h('button', Object.assign({ type: 'button', class: 'cal-task' + (i === 2 ? ' third' : '') + (x.mine ? ' mine' : '') + (x.done ? ' done' : '') }, calOpens(x)), x.name)),
     more(2, 'narrow'), more(3, 'wide'), sorted.length ? all('cal-count', String(sorted.length), sorted.length + ' בלי שעה') : null);
 }
@@ -2313,7 +2335,7 @@ function screenCal() {
   /* on a phone the days that have hours are the wide ones; the others keep their number and a count */
   const cols = byDay.map(d => {
     const n = Math.max(0, ...d.timed.map(x => x.of));
-    return 'minmax(0,' + (n ? 1 + 1.6 * Math.min(n, 3) : d.date === V.today ? 1.3 : 1) + 'fr)';
+    return 'minmax(32px,' + (n ? .6 + 2 * Math.min(n, 3) : d.date === V.today ? 1.3 : 1) + 'fr)';
   });
   const height = 'height:' + (hi - lo) * HOUR + 'px';
   const now = minutesOf(clock(Date.now()));
@@ -2330,7 +2352,7 @@ function screenCal() {
       h('div'),
       days.map((d, i) => h('button', { type: 'button', class: 'cal-head' + (d === V.today ? ' today' : ''), 'data-date': d, 'data-k': 'cal-day:' + d, 'aria-current': d === V.today ? 'date' : null,
         'aria-label': longDate(d), onclick: () => openCard('day', '', d) }, h('span', {}, 'אבגדהוש'[i]), h('b', {}, String(+d.slice(8))))),
-      items.length > timed.length ? [h('div', { class: 'cal-gutter' }), byDay.map(d => calStrip(d.loose, d.date, !d.timed.length))] : null,
+      items.length > timed.length ? [h('div', { class: 'cal-gutter' }), byDay.map(d => calStrip(d.loose, d.date))] : null,
       h('div', { class: 'cal-hours', style: height, 'aria-hidden': 'true' }, Array.from({ length: hi - lo }, (_, i) => h('span', { style: 'top:' + i * HOUR + 'px' }, nbox(hm((lo + i) * 60))))),
       byDay.map(d => h('div', { class: 'cal-day' + (d.date === V.today ? ' today' : ''), 'data-date': d.date, style: height, onclick: tap(d.date) },
         d.timed.map(x => calBlock(x, lo * 60)),
@@ -2353,32 +2375,38 @@ function clubCard(w) {
     h('p', { class: 'line small' }, tv('weeks', w, 'location', w.location || 'מיקום לא נקבע'), tv('weeks', w, 'guest', w.guest ? 'אורח: ' + w.guest : 'אורח לא נקבע')),
     edits('weeks', w, ['location', 'guest']),
     h('div', { class: 'actions cal-do' }, c.from === null ? null : googleButton([setting('club_name'), weekName(w), w.title].filter(Boolean).join(' · '), w.date, c,
-      { location: w.location, details: [a.start && 'התכנסות ' + a.start, w.guest && 'אורח: ' + w.guest].filter(Boolean).join('\n') }),
+      { location: w.location, details: a.start ? 'התכנסות ' + a.start : '' }),
       btn('לכרטיס המפגש', () => openWeek(w.id), 'sm')),
     h('h3', {}, 'לוז המפגש'),
     rows.length ? h('div', { class: 'list' }, rows.map(t => stepRow(t, false))) : h('p', { class: 'empty' }, 'עוד אין לוז ליום הזה.')];
 }
-function teamCard(m, date) {
-  const at = teamTimes(m), weekly = m.repeat === 'weekly', who = ownersText(m.who_ids);
-  const off = weekly ? skipped(m).filter(d => d >= V.today).sort() : [];
+/* `opened` is the day that was tapped: the card speaks of that week, whatever has changed in the meeting since */
+function teamCard(m, opened) {
+  const at = teamTimes(m), weekly = m.repeat === 'weekly', who = ownersText(m.who_ids), date = seriesDay(m, opened);
+  const dropped = weekly && (isSkipped(m, date) || Boolean(m.until && date > m.until));
+  const off = weekly ? skipped(m).filter(d => weekStart(d) >= weekStart(V.today)).sort().map(d => seriesDay(m, d)) : [];
   const link = /^https:\/\/\S+$/i.test((m.place || '').trim()) ? m.place.trim() : '';
   /* Google's link cannot leave a week out: with one off ahead, only this time is added */
-  const series = weekly && !skipped(m).some(d => d > date);
+  const series = weekly && !skipped(m).some(d => weekStart(d) > weekStart(date));
   const rule = series ? 'RRULE:FREQ=WEEKLY' + (m.until ? ';UNTIL=' + m.until.replace(/-/g, '') + 'T235959Z' : '') : '';
   /* close first, so that what was being typed is sent before the meeting changes */
-  const then = change => () => { closeSheet(); change(); };
+  const then = change => () => {
+    closeSheet();
+    const now = rowOf('meetings', m.id);
+    change(now, seriesDay(now, opened));
+  };
   const drop = then(() => removeRow('meetings', m.id));
-  return [h('p', {}, h('b', {}, longDate(date)), at.from === null ? '' : [' · ', hours(at)], weekly ? ' · כל שבוע' + (m.until ? ' עד ' + shortDate(m.until) : '') : ''),
+  return [h('p', {}, h('b', {}, longDate(date)), dropped ? ' · המועד הזה בוטל' : at.from === null ? '' : [' · ', hours(at)], weekly ? ' · כל שבוע' + (m.until ? ' עד ' + shortDate(m.until) : '') : ''),
     h('p', { class: 'small' }, 'משתתפים: ' + who),
-    h('div', { class: 'actions cal-do' }, at.from === null ? null : googleButton(m.title, date, at, { location: m.place, details: ['משתתפים: ' + who, m.note].filter(Boolean).join('\n'), recur: rule }),
+    h('div', { class: 'actions cal-do' }, at.from === null || dropped ? null : googleButton(m.title, date, at, { location: m.place, recur: rule }),
       link ? h('a', { class: 'btn', href: link, target: '_blank', rel: 'noopener noreferrer' }, 'פתיחת הקישור') : null),
     weekly && !series ? h('p', { class: 'tiny' }, 'יש בהמשך שבוע מבוטל, ולכן ליומן נוסף רק המועד הזה.') : null,
     weekly ? h('p', { class: 'tiny' }, 'שינוי כאן חל על כל השבועות. התאריך הוא של הפעם הראשונה.') : null,
     rowEditor('meetings', m.id, ROW.meetings.filter(n => weekly || n !== 'until'), { noDelete: true }),
     off.length ? h('div', { class: 'actions' }, h('span', { class: 'small' }, 'בוטל ב-' + off.map(shortDate).join(', ')), btn('להחזיר', () => setField('meetings', m.id, 'skip', ''), 'quiet sm')) : null,
     h('div', { class: 'foot' }, weekly ? [
-      btn('ביטול בשבוע הזה', then(() => setField('meetings', m.id, 'skip', skipped(m).concat(date).sort().join(', '))), 'sm', { 'data-k': 'cal:drop-once' }),
-      date > m.date ? btn('סיום החזרה מכאן', then(() => setField('meetings', m.id, 'until', addDays(date, -1))), 'sm', { 'data-k': 'cal:drop-after' }) : null,
+      dropped ? null : btn('ביטול בשבוע הזה', then((now, day) => setField('meetings', m.id, 'skip', skipped(now).concat(day).sort().join(', '))), 'sm', { 'data-k': 'cal:drop-once' }),
+      !dropped && date > m.date ? btn('סיום החזרה מכאן', then((now, day) => setField('meetings', m.id, 'until', addDays(day, -1))), 'sm', { 'data-k': 'cal:drop-after' }) : null,
       btn('מחיקת הסדרה', drop, 'sm danger', { 'data-k': 'cal:drop-all' })]
       : btn('מחיקה', drop, 'sm danger', { 'data-k': 'cal:drop-all' }))];
 }
@@ -2405,7 +2433,7 @@ function calCard(sh) {
   const m = rowOf('meetings', sh.id);
   if (!m) return gone('הפגישה לא נמצאה.');
   if (m.deleted) return [h('p', {}, 'הפגישה נמחקה.'), h('div', { class: 'actions' }, btn('שחזור', () => restoreRow('meetings', m.id), 'primary'))];
-  return teamCard(m, m.repeat === 'weekly' ? sh.date : m.date);
+  return teamCard(m, sh.date);
 }
 
 /* ---- "paste the plan": plain rules over the message sent on WhatsApp. What is unclear is marked, never guessed. ---- */
@@ -3513,7 +3541,7 @@ function screenManage() {
   const ideas = liveRows_(V.T.food).filter(f => !f.week_id || !V.weekById[f.week_id]);
   const managers = V.managers;
   const nav = (text, sub, route) => h('button', { type: 'button', class: 'tile text', onclick: () => go(route) }, h('b', {}, text), h('span', {}, sub));
-  const warnings = S.snap.warnings || [];
+  const warnings = S.snap.warnings || [], problems = (S.snap.problems || []).filter(p => F[p.table]);
   return [title('ניהול', 'כל ערך ניתן לעריכה, ומה שנמחק אפשר להחזיר.'),
     warnings.length ? h('div', { class: 'warnbox' }, warnings.map(w => h('div', {}, w))) : null,
     h('div', { class: 'tiles' }, nav('מי שינה מה', 'עם ביטול', { name: 'history', scope: 'data' }), nav('נמחקו', 'שחזור', { name: 'deleted', scope: 'data' }),
@@ -3527,14 +3555,15 @@ function screenManage() {
     section('sec_equipment', 'רשימת הציוד', equipment.length, editList('equipment', equipment,
       x => [x.name, [ENUMS.group[x.group], x.note, x.active ? '' : 'לא פעיל'].filter(Boolean).join(' · ')], ['+ פריט', () => openAdd('equipment', ['name', 'group', 'note'], { group: 'dry' }, 'פריט ציוד')])),
     section('sec_food', 'בנק רעיונות לאוכל', ideas.length, () => [ideas.length ? foodList(ideas) : h('p', { class: 'empty' }, 'אין רעיונות שמורים.'), h('div', { class: 'foot' }, btn('+ רעיון', () => openAdd('food', ['menu', 'status', 'notes'], { status: 'idea' }, 'רעיון לאוכל'), 'sm'))]),
-    (S.snap.problems || []).length ? section('sec_problems', 'לבדוק בגיליון', S.snap.problems.length, () => h('div', { class: 'list' }, S.snap.problems.map(p => h('div', { class: 'row' }, h('div', { class: 'main' },
+    problems.length ? section('sec_problems', 'לבדוק בגיליון', problems.length, () => h('div', { class: 'list' }, problems.map(p => h('div', { class: 'row' }, h('div', { class: 'main' },
       h('span', { class: 't' }, TABLE_NAMES[p.table] + ' · ' + (rowLabel(p.table, p.id) || p.id || 'שורה בלי מזהה')),
       h('span', { class: 's' }, p.why === 'missing_ref' ? 'מצביע על שורה שלא קיימת: ' : p.why === 'total_row' ? 'שורת סיכום שלא נספרת: ' : 'ערך שלא נקרא: ', p.raw || p.field)),
       fixButton(p))))) : null,
     section('sec_managers', 'מנהלים',managers.length, editList('managers', managers, x => [x.name, x.active ? 'פעיל' : 'לא פעיל'], ['+ מנהל', () => openAdd('managers', ['name', 'order'], {}, 'מנהל חדש')], h('span', { class: 'tiny' }, 'קוד כניסה יוצרים בגיליון אנשי הקשר.')))];
 }
 function allRows(scope, test) {
-  const names = scope === 'people' ? PRIVATE : Object.keys(S.snap.tables);
+  /* a table that came after this page has no names here: passed over */
+  const names = scope === 'people' ? PRIVATE : Object.keys(S.snap.tables).filter(t => F[t]);
   return names.reduce((list, t) => list.concat((V.T[t] || []).filter(test).map(r => ({ table: t, row: r }))), []);
 }
 function scopeSwitch(r) {
