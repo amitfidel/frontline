@@ -44,7 +44,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:var(--t3)/1.45 "Segoe U
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0;-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.sheet:focus,div[tabindex="-1"]:focus{outline:none}
+.sheet:focus,[tabindex="-1"]:focus{outline:none}
 h1,h2,h3,p{margin:0}
 bdi.n{unicode-bidi:isolate;direction:ltr;font-variant-numeric:tabular-nums}
 
@@ -319,10 +319,7 @@ h3.bring.mine{color:var(--accent-text)}
 .prow .seg .opt{flex:1 1 auto;padding:4px 6px}
 .times .unread b,.times .unread span,.bigtimes .unread{color:var(--warn)}
 .hero .times .unread b,.hero .times .unread span{color:#ffc46b}
-.leftover .row{flex-wrap:wrap}
-.leftover .row>.main{flex:1 1 14em}
 .card.link{flex-wrap:wrap}
-.leftover .row>.actions{margin-inline-start:auto}
 .install{margin-top:var(--s3)}
 .howto:empty{display:none}
 .howto{margin-top:var(--s2);font-size:var(--t2);display:grid;gap:var(--s1);overflow-wrap:anywhere}
@@ -707,7 +704,7 @@ const S = {
   queue: [], failed: [], conflicts: [], route: { name: 'home' }, open: {}, drafts: {}, errors: {}, sheet: null, toast: null,
   sending: false, waiting: false, online: navigator.onLine !== false, loadError: '', saved: false, acks: 0, log: null,
   began: {}, where: {}, removed: {}, ask: false, session: 0, opener: null,
-  edits: {}, sessions: {}, savedAt: {}, parked: {}, verify: [], checking: 0, synced: 0, pulling: false, existed: {}, fix: {}, howto: null
+  edits: {}, sessions: {}, savedAt: {}, parked: {}, verify: [], checking: 0, synced: 0, pulling: false, existed: {}, fix: {}, howto: null, paste: null
 };
 let V = null;
 
@@ -945,9 +942,18 @@ function enqueue(op, soft) {
   op.seq = Date.now() + Math.random();
   S.queue.push(op);
   diskPut(op);
+  if (movesDay(op)) moveDayTasks(op.id, op.expect, op.value);
   render(soft);
   pump();
 }
+function moveDayTasks(weekId, from, to) {
+  if (!from || from === to) return;
+  buildView().T.tasks.filter(t => t.week_id === weekId && !t.deleted && t.due === from && t.phase !== 'after').forEach(t => {
+    if (!to && t.offset_days !== 0) setField('tasks', t.id, 'offset_days', 0, true);
+    setField('tasks', t.id, 'due', to || '', true);
+  });
+}
+const movesDay = op => op.action === 'set' && op.table === 'weeks' && op.field === 'date';
 function setField(table, id, field, value, quiet, expect) {
   const row = rowOf(table, id);
   const type = typeOf(table, field, id);
@@ -960,7 +966,7 @@ function setField(table, id, field, value, quiet, expect) {
 }
 const addRow = (table, row, quiet) => enqueue({ action: 'add', table: table, row: row, quiet: quiet });
 /* what this page removed itself is never reported as removed by someone else */
-const removeRow = (table, id) => { S.open[table + ':' + id] = false; S.removed[table + ':' + id] = true; enqueue({ action: 'delete', table: table, id: id }); };
+const removeRow = (table, id, undoAdd) => { S.open[table + ':' + id] = false; S.removed[table + ':' + id] = true; enqueue({ action: 'delete', table: table, id: id, undoAdd: undoAdd }); };
 const restoreRow = (table, id) => { delete S.removed[table + ':' + id]; enqueue({ action: 'restore', table: table, id: id }); };
 
 function wire(op) {
@@ -990,6 +996,7 @@ async function pump() {
     if (!res || code === 'busy' || code === 'server_error') {
       S.waiting = true;
       paintSync();
+      if (S.paste && !S.paste.waiting) sayPaste(S.paste, true);
       await sleep([2000, 5000, 15000, 60000][Math.min(tries++, 3)]);
       continue;
     }
@@ -998,7 +1005,16 @@ async function pump() {
     if (code === 'unauthorized') { signedOut(false); break; }
     S.queue.shift();
     /* another phone wrote this very row first: it is there, and it is not ours to undo */
-    if (code === 'exists' && op.action === 'add') S.existed[op.row.id] = true;
+    if (code === 'exists' && op.action === 'add') {
+      S.existed[op.row.id] = true;
+      /* an undo already waiting for this add would delete the other person's row */
+      S.queue = S.queue.filter(o => {
+        if (!(o.undoAdd && o.table === op.table && o.id === op.row.id)) return true;
+        delete S.removed[o.table + ':' + o.id];
+        diskDel(o);
+        return false;
+      });
+    }
     if (res.ok || (code === 'exists' && op.action === 'add')) {
       diskDel(op);
       sent++;
@@ -1009,6 +1025,7 @@ async function pump() {
     else if (code === 'deleted' && op.action === 'set') gone(op, false, res.error.row);
     else failed(op, res.error);
     render(true);
+    if (S.paste && !S.queue.some(o => o.action === 'add' && S.paste.ids.indexOf(o.row.id) >= 0)) sayPaste(S.paste);
   }
   S.sending = false;
   paintSync();
@@ -1428,7 +1445,7 @@ function write(e, v) {
   S.began[e.key] = v;
   e.last = v;
   e.hadProblem = false;
-  if (waiting && waiting.fresh) { waiting.value = v; diskPut(waiting); render(true); return; }
+  if (waiting && waiting.fresh) { waiting.value = v; diskPut(waiting); if (movesDay(waiting)) moveDayTasks(e.id, expect, v); render(true); return; }
   e.writes++;
   enqueue({ action: 'set', table: e.table, id: e.id, field: e.name, value: v, expect: expect, sid: e.sid, quiet: true }, true);
 }
@@ -1450,7 +1467,7 @@ function leave(key) {
   e.left = true;
   editSaved(e);
 }
-/* only a deliberate way out sends an emptied box: switching app is not one (the listeners pass an event, not true) */
+/* only a deliberate way out sends an emptied box: leaving the field, the screen or the app for good */
 const flushEdits = leaving => { Object.keys(S.edits).forEach(k => commit(S.edits[k], leaving === true)); };
 function leaveFields() {
   flushEdits(true);
@@ -1703,7 +1720,7 @@ function go(route) {
 }
 const openWeek = (id, tab) => {
   const w = V.weekById[id];
-  go({ name: 'week', id: id, tab: tab || (w && w.date && w.date < V.today ? 'after' : w && w.date === V.today ? 'during' : 'before') });
+  go({ name: 'week', id: id, tab: tab || (isOver(w) ? 'after' : w && w.date === V.today ? 'during' : 'before') });
 };
 const title = (text, sub, action) => h('div', { class: 'title' }, h('div', {}, h('h1', {}, text), sub ? h('p', { class: 'sub' }, sub) : null), action || null);
 
@@ -1745,10 +1762,19 @@ function fold(key, items, limit) {
 const HERO = ['title', 'number', 'date', 'location', 'guest', 'arrive', 'start', 'end', 'lead_ids'];
 const ITEM = 'להביא';   /* a task with this timing is a thing someone brings */
 const minutesOf = s => { const m = /(\d{1,2})[:.](\d{2})/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : null; };
-/* the meeting on screen: today's while it is that day, else the next one */
-const dayWeek = () => V.weeks.find(w => w.date === V.today && w.status !== 'cancelled') || V.next;
+/* over: a later date, or past its end time on the day. No readable end means the day lasts until midnight */
+function isOver(w) {
+  if (!w || !w.date || w.date > V.today) return false;
+  if (w.date < V.today) return true;
+  const a = arrival(w), end = unread(w, 'end') ? null : minutesOf(a.end), start = minutesOf(a.start);
+  return end !== null && !(start !== null && end <= start) && minutesOf(clock(Date.now())) >= end;
+}
+/* the meeting on screen: today's until it ends, else the next one */
+const dayWeek = () => V.weeks.find(w => w.date === V.today && w.status !== 'cancelled' && !isOver(w))
+  || V.weeks.filter(w => w.status === 'planned' && w.date && w.date >= V.today && !isOver(w)).sort((a, b) => a.date.localeCompare(b.date))[0] || null;
 /* on the meeting day itself; the rest is preparation ahead or follow up */
 function isDayTask(t, w) {
+  if (t.phase === 'after') return false;
   if (t.due) return t.due === w.date;
   if (typeof t.offset_days === 'number') return t.offset_days === 0;
   return t.phase === 'during' || t.timing === ITEM || minutesOf(t.timing) !== null;
@@ -1782,13 +1808,13 @@ function nowNext(rows) {
   return { now: now, next: next };
 }
 function stepRow(t, on, bare) {
-  const key = 'step:' + t.id;
+  const key = 'step:' + t.id, over = isOver(V.weekById[t.week_id]);
   return h('div', { class: 'item', 'data-task': t.id }, h('div', { class: 'row step' + (t.done ? ' done' : '') + (isMine(t) ? ' mine' : '') + (on ? ' on' : '') },
     bare ? null : h('span', { class: 'at' }, /\d/.test(t.timing || '') || t.timing === 'בבוקר' ? nbox(t.timing) : ''),
     h('button', { type: 'button', class: 'main', 'data-k': key, 'aria-expanded': S.open[key] ? 'true' : 'false', onclick: toggle(key) },
       h('span', { class: 't' }, t.title),
-      h('span', { class: 's' }, bare ? null : h('span', { class: t.owner_ids.length ? '' : 'over' }, ownersText(t.owner_ids)),
-        needsOwner(t) ? h('span', { class: 'chip warn' }, 'חסר אחראי') : null,
+      h('span', { class: 's' }, bare ? null : h('span', { class: t.owner_ids.length || over ? '' : 'over' }, ownersText(t.owner_ids)),
+        needsOwner(t) && !over ? h('span', { class: 'chip warn' }, 'חסר אחראי') : null,
         t.done && t.done_by ? h('span', {}, 'בוצע · ' + mgrName(t.done_by)) : null, t.note && !needsOwner(t) ? h('span', {}, t.note) : null, pend(t))),
     h('button', { type: 'button', class: 'tick', role: 'checkbox', 'aria-checked': t.done ? 'true' : 'false', 'aria-label': t.title, onclick: () => setField('tasks', t.id, 'done', !t.done) }, h('i', {}, '✓'))),
     S.open[key] ? rowEditor('tasks', t.id, ['title', 'timing', 'owner_ids', 'note', 'due', 'phase', 'offset_days', 'week_id']) : null);
@@ -1824,26 +1850,9 @@ function bringCard(w) {
     shown.length ? Object.keys(groups).sort((a, b) => rank(a) - rank(b)).map(k => [h('h3', { class: 'bring' + (rank(k) < 0 ? ' mine' : '') }, ownersText(groups[k][0].owner_ids)), h('div', { class: 'list' }, groups[k].map(t => stepRow(t, false, true)))])
       : h('p', { class: 'empty' }, items.length ? 'אין פריטים שלך.' : 'עוד לא נרשם מה מביאים.'));
 }
-/* tasks ahead: everything that is not the run of the meeting on screen; a past day's run is history */
-function aheadTasks() {
-  const day = dayWeek();
-  return V.tasks.filter(t => { const w = V.weekById[t.week_id]; return !(isDayTask(t, w) && ((day && w.id === day.id) || (w.date && w.date < V.today))); });
-}
+/* tasks ahead: what is due on another day. A meeting's day tasks live on its card and end with it */
+const aheadTasks = () => V.tasks.filter(t => !isDayTask(t, V.weekById[t.week_id]));
 const unread = (w, name) => (w.problems || []).find(p => p.field === name);
-/* a meeting day has passed: what nobody ticked stays in sight until someone says done, or not relevant */
-const leftovers = () => V.tasks.filter(t => { const w = V.weekById[t.week_id]; return !t.done && w.date && w.date < V.today && w.status !== 'cancelled' && isDayTask(t, w); });
-const forMe = t => isMine(t) || !t.owner_ids.length;
-function leftoverCards(all) {
-  const list = leftovers().filter(t => all || forMe(t));
-  return V.weeks.filter(w => list.some(t => t.week_id === w.id)).map(w => {
-    const rows = list.filter(t => t.week_id === w.id);
-    const [shown, more] = fold('left:' + w.id, rows, 5);
-    return h('section', { class: 'card leftover' }, h('header', {}, h('h2', {}, 'נשאר מ' + weekName(w) + ' · ' + shortDate(w.date)), h('span', { class: 'chip warn' }, String(rows.length))),
-      h('div', { class: 'list' }, shown.map(t => h('div', { class: 'item', 'data-task': t.id }, h('div', { class: 'row' },
-        h('div', { class: 'main' }, h('span', { class: 't' }, t.title), h('span', { class: 's' }, ownersText(t.owner_ids), pend(t))),
-        h('div', { class: 'actions' }, btn('בוצע', () => setField('tasks', t.id, 'done', true), 'sm'), btn('כבר לא רלוונטי', () => removeRow('tasks', t.id), 'quiet sm')))))), more);
-  });
-}
 function timeValue(w, name, label) {
   const bad = unread(w, name);
   const el = tv('weeks', w, name, [h('b', {}, bad ? '?' : arrival(w)[name] || '?'), h('span', {}, bad ? label + ' · לא קריא: ' + bad.raw : label)]);
@@ -1853,18 +1862,22 @@ function timeValue(w, name, label) {
 }
 function screenHome() {
   const w = dayWeek();
+  /* the evening of the meeting: one tap back to it, for attendance, expenses and the summary */
+  const ended = V.weeks.find(x => x.date === V.today && x.status !== 'cancelled' && isOver(x));
+  const back = ended ? h('button', { type: 'button', class: 'card link', 'data-k': 'today', onclick: () => openWeek(ended.id, 'after') },
+    h('b', {}, 'המפגש של היום'), h('span', {}, 'נוכחות, הוצאות וסיכום'), h('span', { 'aria-hidden': 'true' }, '‹')) : null;
   const ahead = aheadTasks().filter(t => !t.done && isMine(t));
   const late = ahead.filter(t => t.dueOn && t.dueOn < V.today).length;
   const link = h('button', { type: 'button', class: 'card link', 'data-k': 'ahead', onclick: () => go({ name: 'forward' }) },
-    h('b', {}, ahead.length + ' משימות קדימה שלי'), leftovers().some(forMe) ? h('span', { class: 'over' }, leftovers().filter(forMe).length + ' נשארו ממפגש קודם') : null, late ? h('span', { class: 'over' }, late + ' באיחור') : null, h('span', { 'aria-hidden': 'true' }, '‹'));
-  if (!w) return [h('section', { class: 'hero' }, h('p', { class: 'eyebrow' }, 'מועדון ' + (setting('club_name') || '')), h('h1', {}, 'אין מפגש מתוכנן'), h('p', { class: 'meta' }, 'קובעים תאריך לאחד השבועות במפה.'), h('div', { class: 'actions', style: 'margin-top:16px' }, btn('למפת השבועות', () => go({ name: 'map' }), 'primary'))), link];
+    h('b', {}, ahead.length + ' משימות קדימה שלי'), late ? h('span', { class: 'over' }, late + ' באיחור') : null, h('span', { 'aria-hidden': 'true' }, '‹'));
+  if (!w) return [back, h('section', { class: 'hero' }, h('p', { class: 'eyebrow' }, 'מועדון ' + (setting('club_name') || '')), h('h1', {}, 'אין מפגש מתוכנן'), h('p', { class: 'meta' }, 'קובעים תאריך לאחד השבועות במפה.'), h('div', { class: 'actions', style: 'margin-top:16px' }, btn('למפת השבועות', () => go({ name: 'map' }), 'primary'))), link];
   const hero = h('section', { class: 'hero day' },
     h('p', { class: 'eyebrow' }, w.date === V.today ? 'היום המפגש' : 'המפגש הקרוב · ' + relDay(w.date)),
     h('h1', { class: (w.title || '').length > 36 ? 'long' : null }, tv('weeks', w, 'title', w.title || weekName(w))),
     h('p', { class: 'meta line' }, tv('weeks', w, 'number', weekName(w)), tv('weeks', w, 'date', longDate(w.date)), tv('weeks', w, 'location', w.location || 'מיקום לא נקבע')),
     h('div', { class: 'times' }, timeValue(w, 'arrive', 'הכנות מ-'), timeValue(w, 'start', 'התכנסות'), timeValue(w, 'end', 'סיום')),
     h('p', { class: 'meta line' }, tv('weeks', w, 'guest', w.guest ? 'אורח: ' + w.guest : 'אורח לא נקבע'), tv('weeks', w, 'lead_ids', 'מוביל: ' + (w.lead_ids.length ? listNames(w.lead_ids) : 'עוד לא נקבע'))));
-  return [h('div', { class: 'cols' }, h('div', {}, hero, edits('weeks', w, HERO), runCard(w)), h('div', {}, bringCard(w), link))];
+  return [back, h('div', { class: 'cols' }, h('div', {}, hero, edits('weeks', w, HERO), runCard(w)), h('div', {}, bringCard(w), link))];
 }
 
 /* ---- "paste the plan": plain rules over the message sent on WhatsApp. What is unclear is marked, never guessed. ---- */
@@ -1896,15 +1909,18 @@ const tidy = raw => raw.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
 const CLOCK = '(?:\\d{1,2}:\\d{2}(?!\\d)|(?:0?[7-9]|1\\d|2[0-3])\\.(?:00|15|20|25|30|35|40|45|50|55)(?![.\\d]))';
 const TIMED = new RegExp('^(' + CLOCK + ')(?:\\s*[-–—]\\s*(' + CLOCK + '))?\\s*(?:[-–—:]\\s+)?(.*)$');
 const KEYS = new RegExp('^(הכנות|הגעה|התכנסות|התחלה|תוכנית|תכנית|סיום)(?:\\s+(?:מהשעה|בשעה)|\\s*[-–]?\\s*[מב]?[-–]?)?\\s*:?\\s*(' + CLOCK + ')\\s*\\.?$');
-const HEADING = ['אחריות', 'רשימת', 'חלוקת', 'הבאת', 'ציוד', 'מראש', 'להביא', 'למפגש', 'קבוע', 'אישי', 'מי', 'מביא', 'מביאים', 'מה', 'של'];
+const HEADING = ['אחריות', 'אחראי', 'אחראים', 'רשימת', 'חלוקת', 'הבאת', 'ציוד', 'אוכל', 'שתייה', 'נדרש', 'מראש', 'להביא', 'מפגש', 'למפגש', 'היום', 'להיום', 'הערב', 'להערב', 'מחר', 'למחר', 'קבוע', 'אישי', 'מי', 'מביא', 'מביאים', 'מה', 'של'];
 /* a heading is made of heading words only: a sentence that mentions equipment is a task */
-const isHeading = line => /ציוד|מי מביא/.test(line) && line.split(/[\s:,.?!()–—-]+/).filter(Boolean).every(w => HEADING.indexOf(w) >= 0 || HEADING.indexOf(w.replace(/^[וה]/, '')) >= 0);
+const isHeading = line => /ציוד|מי מביא/.test(line) && line.replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200d]/gu, ' ').split(/[\s:,.?!()\/&+–—-]+/).filter(w => w.length > 1 && !/^\d+$/.test(w)).every(w => HEADING.indexOf(w) >= 0 || HEADING.indexOf(w.replace(/^[וה]/, '')) >= 0);
+/* a line that opens a meeting: "לוז ...", or "מפגש 9" alone or with its date */
+const MEETING = /^(לו["״'׳]{0,2}ז(?![א-ת])|מפגש\s*\d+(?:\s*[-–—,]?\s*\(?\s*\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?\s*\)?)?\s*:?$)/;
+const CLOSING = /^(תודה|נתראה|בהצלחה|יאללה|אוהב|בברכה|נשיקות|תהנו|תיהנו|שבת שלום|לילה טוב|ערב טוב|יום טוב|שבוע טוב)/;
 /* one message holding the plans of two meetings is never mixed: the parts, to choose from */
 function meetingsIn(lines) {
   const heads = [];
   lines.forEach((l, i) => {
     const line = tidy(l);
-    const id = /^(לו["״'׳]{0,2}ז(?![א-ת])|מפגש\s*\d+\s*:?$)/.test(line) && (/מפגש\s*(\d+)/.exec(line) || /(\d{1,2}[./]\d{1,2})/.exec(line));
+    const id = MEETING.test(line) && (/מפגש\s*(\d+)/.exec(line) || /(\d{1,2}[./]\d{1,2})/.exec(line));
     if (id && !heads.some(x => x.id === id[1])) heads.push({ id: id[1], at: i, name: line });
   });
   return heads.length < 2 ? null : heads.map((x, k) => ({ name: x.name, text: lines.slice(k ? x.at : 0, k + 1 < heads.length ? heads[k + 1].at : lines.length).join('\n') }));
@@ -1922,9 +1938,10 @@ function parsePlan(text, managers) {
   const bring = (list, names) => list.forEach(title => add({ title: title, owners: names.owners.slice(), item: true, flags: names.missing ? ['חסר אחראי'] : [] }));
   lines.forEach(source => {
     const line = tidy(source);
-    if (!line) return;
+    /* a blank line ends a name's block, once something stood under the name */
+    if (!line) { if (holder && holder.used) holder = null; return; }
     const timed = TIMED.exec(line);
-    if (!timed && !plan.rows.length && /^לו.{0,2}ז/.test(line)) {
+    if (!timed && !plan.rows.length && (/^לו.{0,2}ז/.test(line) || MEETING.test(line))) {
       const n = /מפגש\s*(\d+)/.exec(line);
       plan.number = n ? +n[1] : null;
       plan.heads.push(line);
@@ -1937,10 +1954,10 @@ function parsePlan(text, managers) {
       parts.forEach(s => {
         const m = KEYS.exec(s), t = m && hhmm(m[2]);
         if (!t) return add({ title: s, flags: ['שורה לא ברורה'] });
-        if (m[1] === 'הכנות' || m[1] === 'הגעה') plan.times.arrive = t;
-        else if (m[1] === 'התכנסות' || m[1] === 'התחלה') plan.times.start = t;
-        else if (m[1] === 'סיום') plan.times.end = t;
-        else add({ title: 'תוכנית', time: t, key: t.replace(':', '') });
+        const name = m[1] === 'הכנות' || m[1] === 'הגעה' ? 'arrive' : m[1] === 'התכנסות' || m[1] === 'התחלה' ? 'start' : m[1] === 'סיום' ? 'end' : '';
+        /* a second, different time for the same thing stays as a line of its own */
+        if (name && (!plan.times[name] || plan.times[name] === t)) plan.times[name] = t;
+        else add({ title: name ? m[1] : 'תוכנית', time: t, key: t.replace(':', '') });
       });
       return;
     }
@@ -1953,7 +1970,16 @@ function parsePlan(text, managers) {
       if (names && list.length) { holder = null; return bring(list, names); }
       /* a name alone: what follows is that person's */
       if (names) { holder = names; plan.heads.push(line); return; }
-      if (holder && colon < 0) return bring(things(line), holder);
+      /* a line opening with a name is that person's, whosever block it stands in */
+      const words = line.split(/\s+/);
+      let n = 0;
+      while (n < words.length && readNames(words.slice(0, n + 1).join(' '), managers)) n++;
+      if (n && colon < 0) {
+        holder = null;
+        return bring(things(words.slice(n).join(' ').replace(/^[-–—]+\s*/, '')), readNames(words.slice(0, n).join(' '), managers));
+      }
+      if (CLOSING.test(line) && (words.length <= 3 || /!$/.test(line))) { holder = null; plan.heads.push(line); return; }
+      if (holder && colon < 0) { holder.used = true; return bring(things(line), holder); }
       holder = null;
       return add({ title: line, item: true, flags: ['לא זוהה אחראי'] });
     }
@@ -1989,7 +2015,7 @@ function parsePlan(text, managers) {
       const second = first ? null : readNames(aside ? after.slice(0, aside.index) : after, managers);
       if (first && after) { title = after; owners = first.owners; missing = first.missing; note = first.lead.join(' '); }
       /* "guest lecturer: <name>" names a guest who may share a manager's first name: said, not assigned */
-      else if (second && /^(מרצה|מרצת|מרצים|אורח|אורחת|אורחים|דובר|דוברת|יזם|יזמת|יזמים)(\s+\S+)?$/.test(before.trim())) flags.push('לבדוק אם ' + second.owners.map(id => managers.find(m => m.id === id).name).join(', ') + ' אחראי');
+      else if (second && /^ה?(מרצה|מרצת|מרצים|אורח|אורחת|אורחים|דובר|דוברת|יזם|יזמת|יזמים)(\s+\S+){0,3}$/.test(before.trim())) flags.push('לבדוק אם ' + second.owners.map(id => managers.find(m => m.id === id).name).join(', ') + ' אחראי');
       else if (second) { title = before.trim(); owners = second.owners; missing = second.missing; note = aside ? '(' + aside[1] + ')' : ''; }
     } else if (/^כולם(\s|$)/.test(rest)) owners = managers.filter(m => m.active).map(m => m.id);
     if (missing) { flags.push('חסר אחראי'); note = ('חסר עוד אחראי. ' + note).trim(); }
@@ -2004,11 +2030,19 @@ const removing = r => Boolean(r.was) && !r.same && r.was.owners.some(id => r.own
 function matchPlan(plan, weekId, rows) {
   const pool = liveRows_(rows || V.T.tasks).filter(t => t.week_id === weekId);
   const sameSet = (a, b) => a.length === b.length && a.every(x => b.indexOf(x) >= 0);
+  const fits = (r, t) => flat(t.title) === flat(r.title) && (t.timing === ITEM) === r.item;
+  /* the closest pairs first, over all the lines, so that no line takes the row another one is */
+  const passes = [(r, t) => sameSet(t.owner_ids, r.owners) && (r.item || t.timing === r.time),
+    (r, t) => sameSet(t.owner_ids, r.owners) || (!r.item && t.timing === r.time),
+    () => true];
+  const found = new Map();
+  passes.forEach(close => plan.rows.forEach(r => {
+    if (found.has(r)) return;
+    const i = pool.findIndex(t => fits(r, t) && close(r, t));
+    if (i >= 0) found.set(r, pool.splice(i, 1)[0]);
+  }));
   plan.rows.forEach(r => {
-    const fits = t => flat(t.title) === flat(r.title) && (t.timing === ITEM) === r.item;
-    let i = pool.findIndex(t => fits(t) && sameSet(t.owner_ids, r.owners) && (r.item || t.timing === r.time));
-    if (i < 0) i = pool.findIndex(t => fits(t) && (sameSet(t.owner_ids, r.owners) || (!r.item && t.timing === r.time)));
-    const t = i < 0 ? null : pool.splice(i, 1)[0];
+    const t = found.get(r) || null;
     r.match = t ? t.id : '';
     r.same = Boolean(t) && sameSet(t.owner_ids, r.owners) && (r.item || t.timing === r.time);
     r.was = t ? { owners: t.owner_ids.slice(), time: t.timing } : null;
@@ -2032,19 +2066,42 @@ function readPaste(sh, text) {
   sh.plan = plan.meetings ? null : matchPlan(plan, sh.id);
   sh.note = '';
   sh.anyway = false;
+  /* what this preview was worked out from: later changes are shown before they are touched */
+  sh.dead = {};
+  V.T.tasks.forEach(t => { if (t.deleted) sh.dead[t.id] = true; });
+  sh.shown = meetingTimes(sh.id);
   render();
+}
+const meetingTimes = id => { const w = V.weekById[id] || {}; return { arrive: w.arrive, start: w.start, end: w.end }; };
+/* what a row would change on the board: empty for a new line or one already there */
+const changeOf = r => r.match && !r.same ? [r.match, r.was.owners.join(','), r.was.time].join('|') : '';
+/* the toast of one paste: "added" only once the sheet has them, and undo only of what this phone made */
+function sayPaste(batch, waiting) {
+  const pending = S.queue.some(o => o.action === 'add' && batch.ids.indexOf(o.row.id) >= 0);
+  const made = batch.ids.filter(id => !S.existed[id] && !S.failed.some(f => f.row && f.row.id === id));
+  const already = batch.already + batch.ids.filter(id => S.existed[id]).length;
+  const count = !pending ? 'נוספו ' + made.length + ' שורות' : waiting ? batch.ids.length + ' שורות מחכות לשליחה, עוד לא בגיליון' : 'שולח ' + batch.ids.length + ' שורות…';
+  showToast(count + (batch.changed ? ', עודכנו ' + batch.changed : '') + (already ? '. ' + already + ' כבר היו בלוז ולא נוספו שוב' : ''), made.length ? 'ביטול' : null, () => {
+    hideToast();
+    S.paste = null;
+    batch.ids.filter(id => !S.existed[id]).forEach(id => removeRow('tasks', id, true));
+  });
+  S.paste = pending ? batch : null;
+  batch.waiting = waiting;
 }
 /* the same line of the same message gets the same id on every phone, so the store itself refuses the second one */
 const hash = s => { let x = 5381; for (const c of s) x = (x * 33 ^ c.codePointAt(0)) >>> 0; return x.toString(36); };
 async function addPlan(sh) {
-  if (sh.busy) return;
+  const plan = sh.plan;
+  if (sh.busy || !plan) return;
   sh.busy = true;
   sh.note = '';
   render();
   const session = S.session;
   const res = await freshLoad();
   sh.busy = false;
-  if (session !== S.session || S.sheet !== sh) return;
+  /* gone back to the text, or closed, while the sheet was being asked */
+  if (session !== S.session || S.sheet !== sh || sh.plan !== plan) return render();
   if (!res && !sh.anyway) {
     sh.anyway = true;
     sh.note = 'אין תשובה מהגיליון, ולכן אי אפשר לבדוק מה כבר נוסף מטלפון אחר. לחיצה נוספת תוסיף בכל זאת.';
@@ -2053,23 +2110,31 @@ async function addPlan(sh) {
   V = buildView();
   const w = V.weekById[sh.id];
   if (!w || w.deleted) return render();
-  /* against what is there now, including what another phone added since the preview */
+  /* against what is there now, including what another phone did since the preview */
   const byId = {};
   V.T.tasks.concat(res ? res.tables.tasks : []).forEach(t => { byId[t.id] = t; });
-  const before = sh.plan.rows.map(r => ({ on: r.on && !r.same, removes: removing(r) }));
-  matchPlan(sh.plan, sh.id, Object.keys(byId).map(id => byId[id]));
+  const tasks = Object.keys(byId).map(id => byId[id]);
+  const before = plan.rows.map(r => ({ on: r.on && !r.same, change: changeOf(r) }));
+  matchPlan(plan, sh.id, tasks);
   let already = 0, asked = 0;
-  sh.plan.rows.forEach((r, i) => {
+  plan.rows.forEach((r, i) => {
+    const gone = r.match ? [] : tasks.filter(t => t.deleted && !sh.dead[t.id] && t.week_id === sh.id && flat(t.title) === flat(r.title) && (t.timing === ITEM) === r.item);
+    r.gone = gone.length > 0;
     if (!before[i].on) r.on = false;
     else if (r.same) already++;
-    else if (removing(r) && !before[i].removes) asked++;
+    else if (r.gone) { r.on = false; asked++; gone.forEach(t => { sh.dead[t.id] = true; }); }
+    else if (changeOf(r) !== before[i].change) asked++;
     else r.on = true;
   });
-  if (asked) { sh.note = 'בינתיים השתנו אחראים בלוח. בדקו את השורות שסומנו ולחצו שוב.'; return render(); }
-  const added = [];
+  /* a time that would be written over one changed since the preview */
+  if (sh.times && Object.keys(plan.times).some(n => plan.times[n] !== w[n] && w[n] !== sh.shown[n])) asked++;
+  sh.shown = meetingTimes(sh.id);
+  if (asked) { sh.note = 'בינתיים השתנו דברים בלוח. שום דבר לא נוסף: בדקו את השורות ולחצו שוב.'; return render(); }
+  const added = [], taken = {};
+  plan.rows.forEach(r => { if (r.match) taken[r.match] = true; });
   let changed = 0;
-  if (sh.times) ['arrive', 'start', 'end'].forEach(n => { if (sh.plan.times[n] && sh.plan.times[n] !== w[n]) { changed++; setField('weeks', w.id, n, sh.plan.times[n], true); } });
-  sh.plan.rows.filter(r => r.on && !r.same && r.title.trim()).forEach(r => {
+  if (sh.times) ['arrive', 'start', 'end'].forEach(n => { if (plan.times[n] && plan.times[n] !== w[n]) { changed++; setField('weeks', w.id, n, plan.times[n], true); } });
+  plan.rows.filter(r => r.on && !r.same && r.title.trim()).forEach(r => {
     const time = r.item ? ITEM : r.time.trim().slice(0, 500);
     if (r.match && rowOf('tasks', r.match)) {
       changed++;
@@ -2079,9 +2144,11 @@ async function addPlan(sh) {
     }
     const clock_ = /^(\d{1,2})[:.](\d{2})/.exec(time);
     const key = clock_ ? (clock_[1].length < 2 ? '0' : '') + clock_[1] + clock_[2] : r.key;
-    let id = w.id + '-r' + key + '-' + String(r.seq).padStart(2, '0') + hash(flat(r.title) + (r.item ? '+' : ''));
-    if (byId[id] && !byId[id].deleted) { already++; return; }
-    if (byId[id]) id += '-' + rnd().slice(0, 6);
+    const first = w.id + '-r' + key + '-' + String(r.seq).padStart(2, '0') + hash(flat(r.title) + (r.item ? '+' : ''));
+    /* an undone line, or one whose id another line holds, takes the next number: the same number on every phone */
+    let id = first;
+    for (let n = 2; byId[id] && (byId[id].deleted || taken[id]); n++) id = first + '-' + n;
+    if (byId[id]) { already++; return; }
     const row = { id: id, week_id: w.id, title: r.title.trim().slice(0, 500), offset_days: 0, phase: r.item ? 'before' : 'during' };
     if (time) row.timing = time;
     if (r.owners.length) row.owner_ids = r.owners;
@@ -2093,8 +2160,7 @@ async function addPlan(sh) {
   delete S.drafts['new:paste'];
   S.sheet = null;
   render();
-  showToast('נוספו ' + added.length + ' שורות' + (changed ? ', עודכנו ' + changed : '') + (already ? '. ' + already + ' כבר היו בלוז ולא נוספו שוב' : ''), added.length ? 'ביטול' : null,
-    () => { hideToast(); added.filter(id => !S.existed[id]).forEach(id => removeRow('tasks', id)); });
+  sayPaste({ ids: added, changed: changed, already: already }, !res);
 }
 function pasteSheet(sh) {
   const w = V.weekById[sh.id];
@@ -2118,7 +2184,7 @@ function pasteSheet(sh) {
   const row = r => {
     const flags = r.flags.concat(!r.owners.length && !r.flags.some(f => /אחראי/.test(f)) ? ['בלי אחראי'] : [])
       .concat(!r.item && /^\d/.test(r.time.trim()) && !/^([01]?\d|2[0-3])[:.][0-5]\d(\s*-\s*([01]?\d|2[0-3])[:.][0-5]\d)?$/.test(r.time.trim()) && r.flags.indexOf('שעה לא ברורה') < 0 ? ['שעה לא ברורה'] : [])
-      .concat(removing(r) ? ['מוריד אחראי'] : []);
+      .concat(removing(r) ? ['מוריד אחראי'] : []).concat(r.gone ? ['נמחק בינתיים'] : []);
     return h('div', { class: 'prow' + (r.on ? '' : ' off') + (flags.length ? ' unclear' : ''), 'data-row': r.seq },
       h('div', { class: 'ph1' }, h('button', { type: 'button', class: 'tick', role: 'checkbox', 'aria-checked': r.on ? 'true' : 'false', 'aria-label': 'להוסיף: ' + r.title, disabled: r.same, onclick: () => { r.on = !r.on; render(); } }, h('i', {}, '✓')),
         h('textarea', { class: 'ptitle', rows: '1', 'data-k': 'plan:title:' + r.seq, 'aria-label': 'מה', value: r.title, oninput: e => { r.title = e.target.value; } })),
@@ -2134,7 +2200,7 @@ function pasteSheet(sh) {
     times ? h('div', { class: 'prow' }, h('div', { class: 'ph1' }, h('button', { type: 'button', class: 'tick', role: 'checkbox', 'aria-checked': sh.times ? 'true' : 'false', 'aria-label': 'לעדכן את שעות המפגש', onclick: () => { sh.times = !sh.times; render(); } }, h('i', {}, '✓')),
       h('span', { class: 'say' }, 'שעות המפגש: ' + [['arrive', 'הכנות מ-'], ['start', 'התכנסות '], ['end', 'סיום ']].filter(x => plan.times[x[0]]).map(x => x[1] + plan.times[x[0]]).join(' · ')))) : null,
     plan.rows.map(row),
-    plan.heads.length ? h('p', { class: 'tiny' }, 'שורות כותרת: ' + plan.heads.join(' · ')) : null,
+    plan.heads.length ? h('p', { class: 'tiny' }, 'כותרות וסיומות, לא נוספות כמשימה: ' + plan.heads.join(' · ')) : null,
     h('div', { class: 'actions' }, btn('חזרה לטקסט', () => { sh.plan = null; render(); }, 'quiet sm')),
     sh.note ? h('div', { class: 'warnbox', role: 'alert' }, sh.note) : null,
     submit);
@@ -2149,12 +2215,11 @@ function screenForward() {
     h('div', { class: 'seg' }, opt('ציר זמן', !dates, () => { S.open.fwdList = false; render(); }), opt('לפי תאריך', dates, () => { S.open.fwdList = true; render(); })),
     btn(done ? 'להסתיר מה שבוצע' : 'להציג גם מה שבוצע', toggle('fwdDone'), 'quiet sm', { 'data-k': 't:fwdDone' }));
   const head = title('קדימה', all ? 'כל מה שצריך להכין לקראת המפגשים.' : 'מה שעליך להשלים, ועד מתי.');
-  const left = leftoverCards(all);
-  if (!tasks.length) return [head, seg, left, card(null, h('p', { class: 'empty' }, all ? 'אין משימות קדימה פתוחות.' : 'אין משימות קדימה שלך. אפשר לראות את "של כולם".'))];
+  if (!tasks.length) return [head, seg, card(null, h('p', { class: 'empty' }, all ? 'אין משימות קדימה פתוחות.' : 'אין משימות קדימה שלך. אפשר לראות את "של כולם".'))];
   const late = t => !t.done && t.dueOn && t.dueOn < V.today;
   if (dates) {
     const groups = [['באיחור', t => late(t)], ['בשבעת הימים הקרובים', t => !late(t) && t.dueOn && dayDiff(t.dueOn, V.today) <= 7], ['בהמשך', t => !late(t) && t.dueOn && dayDiff(t.dueOn, V.today) > 7], ['בלי תאריך', t => !t.dueOn]];
-    return [head, seg, left, groups.map(g => { const list = tasks.filter(g[1]); return list.length ? card(h('h2', {}, g[0] + ' · ' + list.length), h('div', { class: 'list' }, list.map(t => taskRow(t, { week: true })))) : null; })];
+    return [head, seg, groups.map(g => { const list = tasks.filter(g[1]); return list.length ? card(h('h2', {}, g[0] + ' · ' + list.length), h('div', { class: 'list' }, list.map(t => taskRow(t, { week: true })))) : null; })];
   }
   /* the axis: two weeks back at most, ten weeks ahead at most */
   const due = tasks.map(t => t.dueOn).filter(Boolean).sort();
@@ -2181,7 +2246,7 @@ function screenForward() {
       bar(t),
       S.open[key] ? rowEditor('tasks', t.id, ['due', 'owner_ids', 'title', 'note', 'phase', 'offset_days', 'timing', 'week_id']) : null);
   };
-  return [head, seg, left, h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'lg-today' }), 'היום'), h('span', {}, h('i', { class: 'lg-meet' }), 'יום מפגש'), h('span', {}, h('i', { class: 'lg-late' }), 'באיחור')),
+  return [head, seg, h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'lg-today' }), 'היום'), h('span', {}, h('i', { class: 'lg-meet' }), 'יום מפגש'), h('span', {}, h('i', { class: 'lg-late' }), 'באיחור')),
     V.weeks.map(w => {
       const list = tasks.filter(t => t.week_id === w.id);
       if (!list.length) return null;
@@ -2191,7 +2256,7 @@ function screenForward() {
 
 function screenMap() {
   const sems = ['a', 'b'].map(s => V.weeks.filter(w => (w.semester || 'a') === s));
-  const nextId = V.next && V.next.id;
+  const nextId = (dayWeek() || {}).id;
   const cell = w => h('button', { type: 'button', class: 'cell type-' + weekType(w) + (w.status === 'held' ? ' held' : '') + (!w.date ? ' undated' : '') + (w.id === nextId ? ' next' : '') + (w.status === 'cancelled' ? ' off' : ''),
     'aria-label': weekName(w) + ', ' + longDate(w.date) + ', ' + weekState(w)[0], onclick: () => openWeek(w.id) }, w.number === null ? '·' : String(w.number));
   const key = (cls, text, hollow) => h('span', { class: cls }, h('i', { class: hollow ? 'hollow' : '' }), text);
@@ -3259,13 +3324,15 @@ async function newer() {
   } catch (e) { looked = 0; }
 }
 /* leaving for another app sends what is typed, and coming back pulls what the others did */
-document.addEventListener('visibilitychange', () => { if (hidden()) flushEdits(); else { nudge(); refresh(); newer(); } });
-window.addEventListener('pagehide', flushEdits);
+document.addEventListener('visibilitychange', () => { if (hidden()) flushEdits(false); else { nudge(); refresh(); newer(); } });
+/* pagehide with nothing kept is the app being closed, the last chance for what was emptied on purpose */
+window.addEventListener('pagehide', e => flushEdits(e.persisted === false));
 window.addEventListener('pageshow', newDay);
 setInterval(refresh, 25000);
 setInterval(newDay, 30000);
-/* "now and next" on the meeting day follows the clock */
-setInterval(() => { if (S.token && V && !hidden() && S.route.name === 'home' && dayWeek() && dayWeek().date === V.today) render(true); }, 60000);
+/* on a meeting day the clock moves things: "now and next", and past the end time the next meeting */
+function minuteTick() { if (S.token && V && !hidden() && S.route.name === 'home' && V.weeks.some(w => w.date === V.today)) render(true); }
+setInterval(minuteTick, 60000);
 
 (function start() {
   const q = store.get(KEY.queue) || {};
