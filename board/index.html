@@ -232,7 +232,7 @@ textarea{min-height:96px;resize:vertical}
 
 .dots{display:flex;gap:3px;flex-wrap:wrap;margin-top:4px}
 .dots i{width:12px;height:12px;border-radius:4px;border:1.5px dashed var(--line-2)}
-.dots i.came{background:var(--ok);border:0} .dots i.late,.dots i.left_early{background:var(--warn);border:0} .dots i.absent,.dots i.absent_notice{background:var(--bad);border:0}
+.dots i.came{background:var(--ok);border:0} .dots i.late,.dots i.late_notice,.dots i.left_early{background:var(--warn);border:0} .dots i.absent,.dots i.absent_notice{background:var(--bad);border:0}
 .pct{font-size:var(--t4);font-weight:700}
 .avatar{flex:none;width:40px;height:40px;border-radius:50%;background:var(--accent-soft);color:var(--accent-text);display:grid;place-items:center;font-weight:700}
 .cols{display:block}
@@ -698,7 +698,7 @@ function weekMarks_(week, members, byKey, weekById) {
 
 function addMark_(c, state) {
   if (state === 'came') c.came++;
-  else if (state === 'late') { c.came++; c.late++; }
+  else if (state === 'late' || state === 'late_notice') { c.came++; c.late++; }
   else if (state === 'left_early') { c.came++; c.left_early++; }
   else if (state === 'absent' || state === 'absent_notice') c.absent++;
   else c.unknown++;
@@ -800,7 +800,7 @@ const ENUMS = {
   refund: { not_submitted: 'לא הוגש', submitted: 'הוגש', received: 'התקבל', no_refund: 'לא יוחזר' },
   member: { active: 'פעיל', left: 'עזב' },
   repeat: { weekly: 'כל שבוע' },
-  attend: { came: 'הגיע', late: 'איחר', left_early: 'יצא מוקדם', absent: 'לא הגיע', absent_notice: 'לא הגיע, הודיע', unknown: 'לא ידוע' }
+  attend: { came: 'הגיע', late: 'איחר', late_notice: 'איחר, הודיע', left_early: 'יצא מוקדם', absent: 'לא הגיע', absent_notice: 'לא הגיע, הודיע', unknown: 'לא ידוע' }
 };
 const F = {
   settings: { value: ['ערך', 'setting'] },
@@ -863,7 +863,7 @@ const CATEGORIES = ['אוכל וכיבוד','שתייה וקפה', 'אלכוהו
 const TABS = [['home', '▦', 'השבוע'], ['forward', '↗', 'קדימה'], ['map', '▣', 'מפת השבועות'], ['budget', '◇', 'תקציב'], ['members', '✓', 'רשומים'], ['lecturers', '▤', 'מרצים'], ['manage', '⚙\uFE0E', 'ניהול']];
 
 /* ===================== state ===================== */
-const PAGE_VERSION = '1.4';
+const PAGE_VERSION = '1.4.1';
 const KEY = { token: 'fl.token', me: 'fl.me', cache: 'fl.cache', queue: 'fl.queue', win: 'fl.window' };
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
@@ -951,7 +951,7 @@ function applyOp(T, op) {
   } else if (op.action === 'restore_week' && list) {
     const i = find(op.id), j = find(op.copy);
     if (i >= 0) put(i, { skip: words(list[i].skip).filter(s => !dayOf(s) || weekStart(dayOf(s)) !== weekStart(op.date)).join(', ') });
-    if (j >= 0) put(j, { deleted: true });
+    if (j >= 0 && list[j].repeat !== 'weekly') put(j, { deleted: true });
   } else if ((op.action === 'delete' || op.action === 'restore') && list) {
     const i = find(op.id);
     if (i >= 0) put(i, { deleted: op.action === 'delete' });
@@ -1280,12 +1280,12 @@ function setField(table, id, field, value, quiet, expect) {
 }
 const addRow = (table, row, quiet) => enqueue({ action: 'add', table: table, row: row, quiet: quiet });
 /* what this page removed itself is never reported as removed by someone else */
-const removeRow = (table, id, undoAdd) => { S.open[table + ':' + id] = false; S.removed[table + ':' + id] = true; enqueue({ action: 'delete', table: table, id: id, undoAdd: undoAdd }); };
+const removeRow = (table, id, undoAdd, keeps) => { S.open[table + ':' + id] = false; S.removed[table + ':' + id] = true; enqueue({ action: 'delete', table: table, id: id, undoAdd: undoAdd, keeps: keeps }); };
 const restoreRow = (table, id) => { delete S.removed[table + ':' + id]; enqueue({ action: 'restore', table: table, id: id }); };
 
 function wire(op) {
   const req = { action: op.action, token: S.token, op_id: op.op_id };
-  ['table', 'id', 'field', 'value', 'expect', 'row', 'copy', 'week_id', 'state', 'note', 'date', 'log_id', 'force'].forEach(k => { if (op[k] !== undefined) req[k] = op[k]; });
+  ['table', 'id', 'field', 'value', 'expect', 'row', 'copy', 'copy_date', 'keeps', 'week_id', 'state', 'note', 'date', 'log_id', 'force'].forEach(k => { if (op[k] !== undefined) req[k] = op[k]; });
   if (op.action === 'undo') delete req.table;
   return req;
 }
@@ -1414,6 +1414,8 @@ function acked(op, res) {
   /* a week that moved or came back changes two rows */
   if (res.meetings && S.snap) res.meetings.forEach(r => replaceRow(S.snap.tables, 'meetings', r));
   if (op.action === 'move_week' && res.copy) op.row = Object.assign({}, op.row, { id: res.copy });
+  if (res.kept) op.said = res.kept_why === 'changed' ? 'המועד חזר. הפגישה שהוזזה שונתה מאז ולכן נשארה' : 'המועד חזר. הפגישה שחוזרת כל שבוע נשארה';
+  if (res.held) op.said = 'נשמר, חוץ משבוע שהוזז: הוא לא חזר';
   if ((priv || op.priv) && S.people) setTimeout(loadPeople, 0);
   saveCache();
   if (S.log) loadLog();
@@ -1537,7 +1539,7 @@ function mergeSkip(op, theirs) {
   const was = dates(op.expect), mine = dates(op.value), now = dates(theirs);
   const value = now.filter(d => was.indexOf(d) < 0 || mine.indexOf(d) >= 0).concat(mine.filter(d => was.indexOf(d) < 0 && now.indexOf(d) < 0)).sort().join(', ');
   diskDel(op);
-  if (value !== theirs) enqueue({ action: 'set', table: op.table, id: op.id, field: op.field, value: value, expect: theirs });
+  if (value !== theirs) enqueue({ action: 'set', table: op.table, id: op.id, field: op.field, value: value, expect: theirs, keeps: op.keeps });
 }
 /* A conflict on a private row carries no value: read it, so that keeping mine is never a blind overwrite. */
 async function readCurrent(op) {
@@ -1588,7 +1590,7 @@ const COUNTED = new Set(('page.home page.forward page.map page.week page.budget 
   'week.before week.during week.after sheet.row sheet.calc sheet.add sheet.paste sheet.contact sheet.log sheet.sync open.tasks open.expenses open.section ' +
   'paste.preview paste.add undo install search refresh filter last.step contact.call contact.mail contact.whatsapp contact.saved ' +
   'add.task add.expense add.income add.member add.lecturer add.week add.other task.done week.held attendance score summary ' +
-  'edit.week edit.task edit.expense edit.member edit.lecturer edit.other delete restore fail.save fail.conflict fail.paste_undone').split(' '));
+  'edit.week edit.task edit.expense edit.member edit.lecturer edit.other delete restore open.loose open.mineMore open.last cal.move cal.back fail.save fail.conflict fail.paste_undone').split(' '));
 const usageBox = () => { const u = store.get(USAGE_KEY); return u && u.me === S.me ? u : { me: S.me, days: {}, sent: null, seen: 0, at: 0 }; };
 function usageToday(u) {
   const time = clock(Date.now());
@@ -1598,8 +1600,10 @@ function usageToday(u) {
   d.app = installed || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   return d;
 }
+/* names that only a script with the one-step move takes */
+const NEWER = ['open.loose', 'open.mineMore', 'open.last', 'cal.move', 'cal.back'];
 function used(name) {
-  if (!S.token || !S.me || !COUNTED.has(name)) return;
+  if (!S.token || !S.me || !COUNTED.has(name) || (NEWER.indexOf(name) >= 0 && !oneStep())) return;
   const u = usageBox(), d = usageToday(u);
   d.counts[name] = (d.counts[name] || 0) + 1;
   u.seen = Date.now();
@@ -1630,6 +1634,8 @@ function usageLooked() {
 const ONE = { tasks: 'task', expenses: 'expense', weeks: 'week', members: 'member', lecturers: 'lecturer', income: 'income', meetings: 'meeting' };
 function usageOf(op) {
   if (op.action === 'undo' || op.action === 'delete' || op.action === 'restore') return op.action;
+  if (op.action === 'move_week') return 'cal.move';
+  if (op.action === 'restore_week') return 'cal.back';
   if (op.action === 'mark_all' || op.table === 'attendance') return 'attendance';
   if (op.action === 'contacted' || op.table === 'contacts') return 'contact.saved';
   if (op.table === 'scores') return 'score';
@@ -2436,6 +2442,8 @@ function timeValue(w, name, label) {
 }
 const PUT_AWAY = 'fl.closed';
 const lastMeetings = () => { const over = V.weeks.filter(w => w.status !== 'cancelled' && isOver(w)).sort(byTime).reverse(); return over.filter(w => w.date === over[0].date); };
+/* attendance is marked and counts for nobody yet; a card put away says nothing */
+const uncounted = w => w.status !== 'held' && (store.get(PUT_AWAY) || []).indexOf(w.id) < 0 && (a => a.active - a.unknown > 0)(counts(w).att);
 /* what a meeting that is over still waits for */
 function leftOf(w) {
   const att = counts(w).att;
@@ -2473,18 +2481,17 @@ function lastCard(w, i, asLine, slim) {
     const left = [!arrived && ['att', att.source === 'partial' ? 'נוכחות (' + marked + ' מתוך ' + att.active + ')' : 'נוכחות'], !scored && ['score', 'ציון'],
       !summed && ['sum', sum ? 'סיכום חלקי' : 'סיכום'], !spent && ['exp', 'הוצאות']].filter(Boolean);
     const to = left.length ? left[0][0] : 'att';
-    /* two meetings on one day are told apart by their names */
-    const which = lastMeetings().length > 1 ? w.title || weekName(w) : '';
-    /* while the evening still runs the bar's roll call is the primary button */
-    const barred = (meetingUnderWay() || {}).id === w.id;
+    /* two meetings on one day are told apart by their names, and unnamed ones by their order that day: the hours
+       may well be the same */
+    const day = lastMeetings();
+    const which = day.length > 1 ? w.title || ['מפגש ' + (day.length - day.findIndex(x => x.id === w.id)) + ' · ', nbox(hm(clubTimes(w).from))] : '';
     const yes = held ? null : happened();
-    if (yes && barred) yes.classList.remove('primary');
     return h('section', { class: 'card last-meeting slim' },
       h('header', {}, h('h2', {}, which || (tonight ? 'המפגש' : 'המפגש האחרון · ' + shortDate(w.date))),
         held ? null : h('span', { class: 'actions', 'data-step': 'held' }, yes, still),
         tonight ? null : h('button', { type: 'button', class: 'x', 'aria-label': 'לא להציג שוב', onclick: putAway }, '×')),
-      !held && marked > 0 ? h('p', { class: 'small over' }, 'הנוכחות עוד לא נספרת. קודם "התקיים".') : null,
-      h('button', { type: 'button', class: 'btn sm miss ' + (held && !barred ? 'primary' : 'quiet'), 'data-step': to, 'data-k': (tonight ? 'today' : 'last') + at, onclick: toStep(to) },
+      !held && marked > 0 && !lastMeetings().slice(0, i).some(uncounted) ? h('p', { class: 'small over' }, 'הנוכחות עוד לא נספרת. קודם "התקיים".') : null,
+      h('button', { type: 'button', class: 'btn sm miss ' + (held ? 'primary' : 'quiet'), 'data-step': to, 'data-k': (tonight ? 'today' : 'last') + at, onclick: toStep(to) },
         left.length ? 'חסר: ' + left.map(x => x[1]).join(', ') : 'לכרטיס המפגש'),
       held ? still : null);
   }
@@ -2596,9 +2603,9 @@ function screenHome() {
   /* the day of a meeting and the day after it, what is left of it comes first; later it is one line */
   const after = !meetingNow && last.length > 0 && last[0].date >= addDays(V.today, -1);
   const back = meetingNow || after || !w ? last.map((m, i) => lastCard(m, i, meetingNow, after)) : [];
-  /* one filled button on the screen, however many cards stand here: the first keeps it */
+  /* one filled button on the screen, however many cards stand here: the roll call in the bar while it is there, else the first card's */
   const filled = back.reduce((all, el) => el ? all.concat(Array.from(el.querySelectorAll('.primary, .step-row.next'))) : all, []);
-  filled.slice(1).forEach(b => b.classList.remove('primary', 'next'));
+  filled.slice(meetingUnderWay() ? 0 : 1).forEach(b => b.classList.remove('primary', 'next'));
   const ahead = aheadTasks().filter(x => !x.done && isMine(x));
   const late = ahead.filter(x => x.dueOn && x.dueOn < V.today).length;
   const chevron = () => h('span', { 'aria-hidden': 'true' }, '‹');
@@ -2703,7 +2710,33 @@ function moveRefusal(rows, move) {
   if (there) return 'השבוע הזה כבר הוזז ל-' + shortDate(there.date) + '. לא נוספה פגישה נוספת';
   if (isSkipped(m, move.from) || (m.until && move.from > m.until)) return 'השבוע הזה כבר בוטל או הוזז בינתיים. לא נוספה פגישה';
   const inSeries = weekStart(move.to) !== weekStart(move.from) && move.to === seriesDay(m, move.to) && !isSkipped(m, move.to) && !(m.until && move.to > m.until);
+  if (weekStart(move.from) < weekStart(V.today)) return 'השבוע הזה כבר עבר, ולכן לא מזיזים אותו';
+  if (weekStart(move.to) < weekStart(V.today)) return 'אי אפשר להזיז לשבוע שכבר עבר';
   return inSeries || rows.some(r => r.date === move.to && movedWeek(r, m)) ? 'ביום הזה כבר יש את הפגישה הזאת. לא נוספה פגישה' : '';
+}
+/* what moved weeks left standing twice: the week's own day still on, or a day of another week that one landed on.
+   Each way out says what it takes away; a meeting that repeats every week is never offered for removal */
+function doubles(m) {
+  const on = (day, week) => week >= weekStart(V.today) && !isSkipped(m, week) && !(m.until && day > m.until);
+  return V.T.meetings.map(r => {
+    const from = movedWeek(r, m);
+    if (!from) return null;
+    const own = seriesDay(m, from);
+    const own_ = on(own, from), landed = !own_ && r.date && weekStart(r.date) !== from && seriesDay(m, r.date) === r.date && on(r.date, weekStart(r.date));
+    if (!own_ && !landed) return null;
+    const day = own_ ? own : r.date;
+    return h('div', { class: 'twice' },
+      h('p', { class: 'small over', role: 'status' }, own_ ? 'השבוע של ' + shortDate(own) + ' מופיע פעמיים: גם במועד הרגיל וגם ב-' + shortDate(r.date) + '.'
+        : 'ב-' + shortDate(r.date) + ' יש שתי פגישות: הרגילה, והמועד שהוזז מ-' + shortDate(own) + '.'),
+      h('div', { class: 'actions' },
+        btn('לבטל את הפגישה הרגילה ב-' + shortDate(day), () => cancelOneOfTwo(m.id, day, { id: r.id, date: r.date }), 'sm', { 'data-k': 'cal:keep-new' }),
+        r.repeat === 'weekly' ? null : btn('למחוק את הפגישה שהוזזה ל-' + shortDate(r.date), () => removeRow('meetings', r.id, false, { id: m.id, date: day }), 'sm', { 'data-k': 'cal:keep-old' })));
+  }).filter(Boolean);
+}
+/* the regular meeting of a week that stands twice, cancelled only while the other one is still there */
+function cancelOneOfTwo(id, day, keeps) {
+  const list = rowOf('meetings', id).skip || '';
+  enqueue({ action: 'set', table: 'meetings', id: id, field: 'skip', value: skipped(rowOf('meetings', id)).concat(day).sort().join(', '), expect: list, keeps: keeps });
 }
 /* one week of a series moved: one request, and the script checks the week again under its own lock */
 function moveMeeting(m, opened) {
@@ -2720,11 +2753,14 @@ function moveMeeting(m, opened) {
       return { action: 'move_week', table: 'meetings', id: m.id, date: from, row: row, said: 'המועד הוזז' };
     });
 }
-/* one cancelled week comes back, and with a moved one the meeting it was moved to goes */
+/* one cancelled week comes back, and with a moved one the meeting it was moved to goes. One that now repeats
+   every week is a series of its own and stays. The day shown goes along: a meeting changed since is not removed */
 function bringBack(m, day) {
   const moved = movedTo(V.T.meetings, rowOf('meetings', m.id), day);
-  if (moved) S.removed['meetings:' + moved.id] = true;
-  enqueue({ action: 'restore_week', table: 'meetings', id: m.id, date: day, copy: moved ? moved.id : '', said: moved ? 'המועד המקורי חזר' : 'המועד חזר' });
+  const goes = moved && moved.repeat !== 'weekly';
+  if (goes) S.removed['meetings:' + moved.id] = true;
+  enqueue({ action: 'restore_week', table: 'meetings', id: m.id, date: day, copy: moved ? moved.id : '', copy_date: moved ? moved.date : undefined,
+    said: goes ? 'המועד המקורי חזר' : 'המועד חזר' });
 }
 /* a meeting of the club, from arrival to end, in minutes of its day */
 function clubTimes(w) {
@@ -2941,14 +2977,8 @@ function teamCard(m, opened) {
   return [h('p', {}, h('b', {}, longDate(date)), dropped ? ' · המועד הזה בוטל' : at.from === null ? '' : [' · ', hours(at)], weekly ? ' · כל שבוע' + (m.until ? ' עד ' + shortDate(m.until) : '') : ''),
     h('p', { class: 'small' }, 'משתתפים: ' + who),
     skipNote(m),
-    /* a week that meets twice, on its own day and where it was moved: said until one of the two is gone */
-    !weekly || !oneStep() ? null : V.T.meetings.filter(r => movedWeek(r, m) >= weekStart(V.today) && !isSkipped(m, movedWeek(r, m))).map(r => {
-      const own = seriesDay(m, movedWeek(r, m));
-      return m.until && own > m.until ? null : h('div', { class: 'twice' },
-        h('p', { class: 'small over', role: 'status' }, 'השבוע של ' + shortDate(own) + ' מופיע פעמיים: גם במועד הרגיל וגם ב-' + shortDate(r.date) + '.'),
-        h('div', { class: 'actions' }, btn('להשאיר רק את ' + shortDate(r.date), () => setField('meetings', m.id, 'skip', skipped(rowOf('meetings', m.id)).concat(own).sort().join(', ')), 'sm', { 'data-k': 'cal:keep-new' }),
-          btn('להשאיר רק את ' + shortDate(own), () => removeRow('meetings', r.id), 'sm', { 'data-k': 'cal:keep-old' })));
-    }),
+    /* said until one of the two is gone */
+    !weekly || !oneStep() ? null : doubles(m),
     h('div', { class: 'actions cal-do' }, at.from === null || dropped ? null : googleButton('meetings', m.id, event),
       weekly && !dropped && oneStep() ? btn('הזזת המועד הזה', then(now => moveMeeting(now, opened)), '', { 'data-k': 'cal:move' }) : null,
       link ? h('a', { class: 'btn', href: link, target: '_blank', rel: 'noopener noreferrer' }, 'פתיחת הקישור') : null),
@@ -2958,9 +2988,12 @@ function teamCard(m, opened) {
     !oneStep() ? off.length ? h('div', { class: 'actions' }, h('span', { class: 'small' }, 'בוטל ב-' + off.map(shortDate).join(', ')), btn('להחזיר', () => setField('meetings', m.id, 'skip', ''), 'quiet sm')) : null
     : off.map(d => {
       const to = movedTo(V.T.meetings, m, d);
-      return h('div', { class: 'actions' }, h('span', { class: 'small' }, to ? 'המועד של ' + shortDate(d) + ' הוזז ל-' + shortDate(to.date) : 'בוטל ב-' + shortDate(d)),
-        btn(to ? 'להחזיר למועד המקורי' : 'להחזיר', () => bringBack(m, d), 'quiet sm',
-          { 'aria-label': 'להחזיר את ' + shortDate(d) + (to ? ' ולמחוק את המועד ב-' + shortDate(to.date) : ''), 'data-k': 'cal:back:' + d }));
+      const stays = to && to.repeat === 'weekly', hour = to && to.date === d;
+      const said = !to ? 'בוטל ב-' + shortDate(d) : hour ? ['השעה של ' + shortDate(d) + ' שונתה', to.start ? [' ל-', nbox(to.start)] : null]
+        : 'המועד של ' + shortDate(d) + ' הוזז ל-' + shortDate(to.date);
+      const label = !to || stays ? 'להחזיר את ' + shortDate(d) : hour ? 'להחזיר את השעה הקודמת' : 'להחזיר את ' + shortDate(d) + ' ולמחוק את ' + shortDate(to.date);
+      return h('div', { class: 'actions' }, h('span', { class: 'small' }, said, stays ? ', והפגישה ההיא חוזרת עכשיו כל שבוע ונשארת' : null),
+        btn(label, () => bringBack(m, d), 'quiet sm', { 'data-k': 'cal:back:' + d }));
     }),
     h('div', { class: 'foot' }, weekly ? [
       dropped ? null : btn('ביטול בשבוע הזה', then((now, day) => setField('meetings', m.id, 'skip', skipped(now).concat(day).sort().join(', '))), 'sm', { 'data-k': 'cal:drop-once' }),
@@ -3603,11 +3636,14 @@ function markButtons(weekId, member, lead) {
   const a = liveOrBlank('attendance', id);
   const cur = a.state || 'unknown';
   const set = s => setField('attendance', id, 'state', s, true);   /* a second tap keeps it; clearing is under "..." */
-  const extra = S.open['mk:' + id] || cur === 'left_early' || cur === 'absent_notice';
+  /* 'late, told in advance' needs a store that knows the mark; until then the word is the one of an absence alone */
+  const told = ((S.snap && S.snap.features) || []).indexOf('late_notice') >= 0, absentTold = told ? ENUMS.attend.absent_notice : 'הודיע';
+  const extra = S.open['mk:' + id] || cur === 'left_early' || cur === 'late_notice' || cur === 'absent_notice';
   const whose = (text, o) => Object.assign({ 'aria-label': text + ', ' + member.name }, o);
   const marks = ['came', 'late', 'absent'].map(s => opt(ENUMS.attend[s], cur === s, () => set(s), s, whose(ENUMS.attend[s])));
   const rest = extra ? [opt('יצא מוקדם', cur === 'left_early', () => set('left_early'), 'late', whose('יצא מוקדם')),
-    opt('הודיע', cur === 'absent_notice', () => set('absent_notice'), 'absent', whose('הודיע', { title: ENUMS.attend.absent_notice }))] : null;
+    told || cur === 'late_notice' ? opt(ENUMS.attend.late_notice, cur === 'late_notice', () => set('late_notice'), 'late', whose(ENUMS.attend.late_notice)) : null,
+    opt(absentTold, cur === 'absent_notice', () => set('absent_notice'), 'absent', whose(absentTold, { title: ENUMS.attend.absent_notice }))] : null;
   const more = opt('…', false, toggle('mk:' + id), '', { 'aria-label': 'הערה ועוד אפשרויות, ' + member.name, 'aria-expanded': S.open['mk:' + id] ? 'true' : 'false', 'data-k': 'mk:' + id });
   return [lead ? [h('div', { class: 'mk' }, lead, h('div', { class: 'seg' }, marks, more)), rest ? h('div', { class: 'seg' }, rest) : null]
     : h('div', { class: 'seg' }, marks, rest, more),
@@ -4232,7 +4268,7 @@ function screenDeleted(r) {
   return [title('נמחקו', 'שחזור מחזיר את השורה כמו שהייתה, ואז אפשר לערוך אותה.'), scopeSwitch(r), r.scope === 'people' ? peopleGate(list) : list()];
 }
 
-const VERBS = { move_week: 'הזזת מועד', restore_week: 'החזרת מועד', set: 'שינוי', add: 'הוספה', delete: 'מחיקה', restore: 'שחזור', undo: 'ביטול שינוי', mark_all: 'סימון כולם', undo_mark_all: 'ביטול סימון כולם', contacted: 'דיברנו', undo_contacted: 'ביטול שיחה', heal: 'תיקון מזהה' };
+const VERBS = { move_week: 'הזזת מועד', restore_week: 'החזרת מועד', late_back: 'החזרה לאיחר', set: 'שינוי', add: 'הוספה', delete: 'מחיקה', restore: 'שחזור', undo: 'ביטול שינוי', mark_all: 'סימון כולם', undo_mark_all: 'ביטול סימון כולם', contacted: 'דיברנו', undo_contacted: 'ביטול שיחה', heal: 'תיקון מזהה' };
 /* a line of the history as one value to put back. Private values are not in the history, unreadable ones are not values */
 function loggedBack(e, scope) {
   if (e.action === 'mark_all') return undefined;
