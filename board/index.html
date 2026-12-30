@@ -161,16 +161,6 @@ textarea{min-height:96px;resize:vertical}
 .eyebrow{color:#ff9a7c;font-weight:700;font-size:var(--t2)}
 .hero h1{font-size:var(--t5);margin:var(--s2) 0}
 .hero .meta{color:var(--on-dark-2);overflow-wrap:anywhere}
-.times{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);margin:var(--s2) 0}
-.times b{display:block;font-size:var(--t6);font-weight:700;line-height:1.05;letter-spacing:-1px;font-variant-numeric:tabular-nums}
-.times span{font-size:var(--t2);color:var(--on-dark-2)}
-.times .tv>span{display:block;border:0}
-.times .tv b+span{display:block}
-.times .tv:first-child b{color:var(--accent)}
-.times .tv{align-items:flex-start;gap:3px}
-.times .tv b{font-size:var(--t5)}
-.hero.day{padding-block:var(--s4)}
-.hero.day h1{margin:0}
 .ready{margin:var(--s4) 0}
 .ready .lab{display:flex;justify-content:space-between;gap:var(--s2);font-size:var(--t2);margin-bottom:6px;color:var(--on-dark-2)}
 .meter{height:10px;border-radius:99px;background:rgba(255,255,255,.16);position:relative;overflow:hidden;display:flex}
@@ -190,7 +180,7 @@ textarea{min-height:96px;resize:vertical}
 .strip{display:grid;gap:var(--s3)}
 .strip .sem{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
 .cell{height:46px;border-radius:8px;border:2px solid var(--c);color:var(--ink);font-weight:700;font-size:var(--t2);display:grid;place-items:center;position:relative}
-.cell.held{background:var(--c);color:#fff}
+.cell.held{background:var(--c);color:var(--on-c,#fff)}
 .cell.undated{border-style:dashed;border-color:var(--line-2);color:var(--ink-3);background:repeating-linear-gradient(45deg,transparent 0 5px,var(--sunk) 5px 9px)}
 .cell.next{box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--accent)}
 .cell.off{opacity:.45;text-decoration:line-through}
@@ -198,7 +188,8 @@ textarea{min-height:96px;resize:vertical}
 .legend span{display:flex;align-items:center;gap:6px}
 .legend i{width:12px;height:12px;border-radius:4px;background:var(--c)}
 .legend i.hollow{background:transparent;border:2px solid var(--ink-3)}
-.type-campus{--c:var(--campus)} .type-field{--c:var(--field)} .type-peak{--c:var(--peak)} .type-{--c:var(--none)}
+.type-campus{--c:var(--campus)} .type-field{--c:var(--field)} .type-peak{--c:var(--peak);--on-c:var(--accent-ink)} .type-{--c:var(--none);--on-c:var(--accent-ink)}
+@media (prefers-color-scheme:dark){.type-campus,.type-field{--on-c:var(--bg)} .type-{--on-c:#fff}}
 .weeks{display:grid;gap:var(--s3);grid-template-columns:minmax(0,1fr)}
 .wk{background:var(--card);border:1px solid var(--line);border-inline-start:6px solid var(--c);border-radius:var(--r2);padding:var(--s3) var(--s4);text-align:start;display:flex;flex-direction:column;gap:6px;min-width:0;transition:transform .08s}
 .wk:active{transform:scale(.985)}
@@ -314,8 +305,79 @@ button.chip.tv>span{border:0}
 .nownext b{color:#ff9a7c}
 h3.bring{font-size:var(--t2);color:var(--ink-2);margin-top:var(--s3);overflow-wrap:anywhere}
 h3.bring.mine{color:var(--accent-text)}
-.card.link{display:flex;gap:var(--s3);align-items:center;width:100%;text-align:start;min-height:56px}
-.card.link>span:last-child{margin-inline-start:auto;color:var(--ink-3);font-size:var(--t4)}
+/* home: what waits elsewhere, one row each */
+.links>button,.links-in>button{display:flex;align-items:center;gap:var(--s3);width:100%;min-height:48px;padding-block:var(--s2);text-align:start}
+.links>button+button,.links-in>button+button{border-top:1px solid var(--line)}
+.links .two,.links-in .two{flex:1;min-width:0;overflow-wrap:anywhere}
+.links .two span,.links-in .two span{display:block;font-size:var(--t2);color:var(--ink-2)}
+.links>button>[aria-hidden],.links-in>button>[aria-hidden]{margin-inline-start:auto;color:var(--ink-3);font-size:var(--t4)}
+/* roll call: the name and its marks on one line; a name too long to stand beside them whole keeps its own line, and the marks drop under it */
+.list>.row.call{display:block;min-height:0;padding-block:6px}
+.mk{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.mk>.who-is{flex:1 1 auto;min-width:min-content;line-height:1.25}
+.mk>.seg{flex-wrap:nowrap;gap:4px;margin-inline-start:auto}
+.mk>.seg .opt{padding:0 8px;min-width:40px;min-height:40px;white-space:nowrap}
+.mk>.who-is.unbroken{min-width:0;overflow-wrap:anywhere}
+@media (max-width:389px){
+  .mk{column-gap:4px}
+  .mk>.seg .opt{padding:0 5px}
+  .card:has(.row.call){padding-inline:var(--s3)}
+}
+.call>.seg,.call>.f,.call>.btn{margin-top:6px}
+.call>.seg{justify-content:flex-end}
+/* the first screen of a phone: less head, so that the meeting and what is mine fit under it */
+@media (max-width:599px){
+  .top{padding:calc(6px + env(safe-area-inset-top)) 0 6px}
+  .brand{margin-bottom:2px}
+  .mark{width:32px;height:32px;font-size:var(--t3)}
+  .word{font-size:var(--t4)}
+  .tab{min-height:40px}
+}
+.hero.day{padding:var(--s3) var(--s4)}
+.hero.day h1,.hero.day h1.long{font-size:var(--t4);line-height:1.3;margin:0}
+.hero.day .eyebrow{margin-bottom:var(--s1)}
+.hero.day .where{margin:var(--s1) 0;font-size:var(--t2);color:var(--on-dark-2);line-height:1.45}
+.hero.day h1 .to-card{display:block;width:100%;min-height:40px;padding:0;text-align:start;font:inherit;color:inherit}
+.links-in .one{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.links-in .one span{margin-inline-start:var(--s2);font-size:var(--t2);color:var(--ink-2)}
+.hero.day .eyebrow em{font-style:normal;color:#ffc46b}
+@media (max-width:599px){
+  .first{display:flex;flex-direction:column;min-height:calc(100vh - 185px);min-height:calc(100svh - 185px)}
+}
+.hero.day h1 .to-card,.hero.day h1,.hero.day .where,.hero.day .nownext p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.hero.day .nownext{background:rgba(255,255,255,.09);margin:var(--s2) 0 0}
+.hero .go{margin-top:var(--s2)}
+.hero .go .btn{flex:1 1 0}
+.hero .btn.ghost{background:transparent;border-color:rgba(255,255,255,.4);color:var(--on-dark)}
+.card.mine-card{padding-block:var(--s1)}
+.mine-card>header{margin:0;min-height:44px}
+.mine-card .row{min-height:44px;padding:var(--s1) 0;gap:var(--s2)}
+.mine-card .row .main{display:flex;align-items:baseline;align-content:center;gap:var(--s2)}
+.mine-card .row .main .t{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mine-card .row .main .w{flex:none;font-size:var(--t1);color:var(--ink-2)}
+.mine-card .row .main .w.over{color:var(--bad)}
+.mine-card button.loose{min-height:40px;padding:0 6px}
+.mine-card h2{font-size:var(--t3)}
+.mine-card>header,.mine-card>header .actions{gap:var(--s1)}
+.mine-card>header .btn,.slim>header .btn{padding-inline:6px}
+/* the last meeting: what is done and missing, two to a row */
+.steps{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:var(--s4)}
+.steps>.step-row{min-height:44px;font-size:var(--t2);gap:var(--s2)}
+.steps>[data-step=held]{grid-column:1/-1}
+.mine-card>p{padding-bottom:var(--s2)}
+/* the last meeting when it is on top: only what is left */
+.card.slim{padding-block:var(--s1);margin-bottom:var(--s2)}
+.slim>header{margin:0;gap:var(--s2);min-height:40px}
+.slim>header h2{flex:1 1 0;min-width:0;font-size:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slim .miss{justify-content:flex-start;text-align:start;min-height:40px;white-space:normal}
+.slim .x{min-width:40px;min-height:40px;font-size:var(--t4);color:var(--ink-3)}
+.slim>p{margin:0}
+.mine-card .links-in>button{border-top:1px solid var(--line)}
+.mine-card .pair{display:flex;flex-wrap:wrap;column-gap:var(--s3);justify-content:space-between;border-top:1px solid var(--line)}
+.mine-card .pair>button{display:flex;align-items:center;gap:var(--s2);min-height:44px;font-size:var(--t2);text-align:start}
+.mine-card>header .actions{margin-inline-start:auto}
+.step-row.next{color:var(--accent-text)}
+.step-row.next .chip{background:var(--accent);color:var(--accent-ink)}
 /* a pasted plan, before it is added */
 .fields>*,.prow>*{min-width:0}
 .fields .tiny,.prow,.fields textarea{overflow-wrap:anywhere}
@@ -328,12 +390,10 @@ h3.bring.mine{color:var(--accent-text)}
 .ph1>.say{flex:1;min-width:0}
 .prow .seg{flex:1;min-width:0;gap:4px}
 .prow .seg .opt{flex:1 1 auto;padding:4px 6px}
-.times .unread b,.times .unread span,.bigtimes .unread{color:var(--warn)}
-.hero .times .unread b,.hero .times .unread span{color:#ffc46b}
-.card.link{flex-wrap:wrap}
+.bigtimes .unread{color:var(--warn)}
 .step-row{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);width:100%;min-height:48px;border-top:1px solid var(--line);text-align:start;font-weight:600}
 .step-row .chip{font-weight:600}
-#att,#score,#sum,#sum-att,#exp{scroll-margin-top:72px}
+#todo,#att,#score,#sum,#sum-att,#exp{scroll-margin-top:72px}
 .loose{display:block}
 .owed .row{flex-wrap:wrap}
 .owed .row>.main{flex:1 1 13em}
@@ -803,7 +863,7 @@ const CATEGORIES = ['אוכל וכיבוד','שתייה וקפה', 'אלכוהו
 const TABS = [['home', '▦', 'השבוע'], ['forward', '↗', 'קדימה'], ['map', '▣', 'מפת השבועות'], ['budget', '◇', 'תקציב'], ['members', '✓', 'רשומים'], ['lecturers', '▤', 'מרצים'], ['manage', '⚙\uFE0E', 'ניהול']];
 
 /* ===================== state ===================== */
-const PAGE_VERSION = '1.3.5';
+const PAGE_VERSION = '1.4';
 const KEY = { token: 'fl.token', me: 'fl.me', cache: 'fl.cache', queue: 'fl.queue', win: 'fl.window' };
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
@@ -884,6 +944,14 @@ function applyOp(T, op) {
     }
   } else if (op.action === 'add' && list) {
     if (find(op.row.id) < 0) list.push(Object.assign(blankRow(op.table, op.row.id), op.row, { _pending: !op.acked }));
+  } else if (op.action === 'move_week' && list) {
+    if (find(op.row.id) < 0) list.push(Object.assign(blankRow(op.table, op.row.id), op.row, { _pending: !op.acked }));
+    const i = find(op.id);
+    if (i >= 0) put(i, { skip: words(list[i].skip).concat(op.date).sort().join(', ') });
+  } else if (op.action === 'restore_week' && list) {
+    const i = find(op.id), j = find(op.copy);
+    if (i >= 0) put(i, { skip: words(list[i].skip).filter(s => !dayOf(s) || weekStart(dayOf(s)) !== weekStart(op.date)).join(', ') });
+    if (j >= 0) put(j, { deleted: true });
   } else if ((op.action === 'delete' || op.action === 'restore') && list) {
     const i = find(op.id);
     if (i >= 0) put(i, { deleted: op.action === 'delete' });
@@ -1217,7 +1285,7 @@ const restoreRow = (table, id) => { delete S.removed[table + ':' + id]; enqueue(
 
 function wire(op) {
   const req = { action: op.action, token: S.token, op_id: op.op_id };
-  ['table', 'id', 'field', 'value', 'expect', 'row', 'week_id', 'state', 'note', 'date', 'log_id', 'force'].forEach(k => { if (op[k] !== undefined) req[k] = op[k]; });
+  ['table', 'id', 'field', 'value', 'expect', 'row', 'copy', 'week_id', 'state', 'note', 'date', 'log_id', 'force'].forEach(k => { if (op[k] !== undefined) req[k] = op[k]; });
   if (op.action === 'undo') delete req.table;
   return req;
 }
@@ -1250,7 +1318,7 @@ async function pump() {
     if (req.token !== S.token) continue;
     /* another window took over meanwhile: it has this one on the phone and sends it with the same id */
     if (!here() || S.queue[0] !== op) continue;
-    const code = res && !res.ok ? res.error && res.error.code : '';
+    let code = res && !res.ok ? res.error && res.error.code : '';
     if (!res || code === 'busy' || code === 'server_error') {
       S.waiting = res ? 'sheet' : 'net';
       paintSync();
@@ -1262,6 +1330,7 @@ async function pump() {
     tries = 0;
     if (code === 'unauthorized') { signedOut(false); break; }
     if (code === 'exists' && op.again && res.error.row && res.error.row.deleted) { nextNumber(op); continue; }
+    if (code === 'conflict' && /_week$/.test(op.action)) res = { ok: false, error: { code: code = 'refused', message: 'השבוע הזה שונה בינתיים. כדאי לבדוק אותו ביומן' } };
     S.queue.shift();
     /* another phone wrote this very row first: it is there, and it is not ours to undo */
     if (code === 'exists' && op.action === 'add') {
@@ -1342,6 +1411,9 @@ function acked(op, res) {
     if (op.action === 'mark_all') op.marks = T.attendance.filter(r => before.indexOf(r) < 0).map(r => ({ id: r.id, was: before.find(x => x.id === r.id) || null }));
     PRIVATE.forEach(n => { S.people[n] = T[n]; });
   } else if (!priv && S.snap && op.action !== 'undo') applyOp(S.snap.tables, op);
+  /* a week that moved or came back changes two rows */
+  if (res.meetings && S.snap) res.meetings.forEach(r => replaceRow(S.snap.tables, 'meetings', r));
+  if (op.action === 'move_week' && res.copy) op.row = Object.assign({}, op.row, { id: res.copy });
   if ((priv || op.priv) && S.people) setTimeout(loadPeople, 0);
   saveCache();
   if (S.log) loadLog();
@@ -1353,7 +1425,7 @@ function acked(op, res) {
   if (edit) edit.logId = res.log_id;
   const say = edit ? () => editSaved(edit) : () => {
     if (op.quiet || !res.log_id) return;
-    const word = op.action === 'delete' ? 'נמחק' : op.action === 'mark_all' ? 'סומנו ' + res.changed + ' רשומים' : 'נשמר';
+    const word = op.said || (op.action === 'delete' ? 'נמחק' : op.action === 'mark_all' ? 'סומנו ' + res.changed + ' רשומים' : 'נשמר');
     showToast(word, 'ביטול', () => {
       undo(res.log_id, priv, op.table, backOf(op));
       if (op.also && op.also.logId) undo(op.also.logId, true, op.also.table, backOf(op.also));
@@ -1375,6 +1447,7 @@ function undo(logId, priv, table, back) { hideToast(); enqueue({ action: 'undo',
 function backOf(op) {
   if (op.action === 'undo') return undefined;
   if (op.action === 'mark_all') return op.marks && { marks: op.marks, state: op.state };
+  if (op.action === 'move_week' || op.action === 'restore_week') return { id: op.row ? op.row.id : op.copy || op.id, field: 'deleted' };
   if (op.action !== 'set') return { id: op.action === 'add' ? op.row.id : op.id, field: op.action === 'contacted' ? 'last_contact_note' : 'deleted', adds: op.action === 'add' };
   return op.unreadable ? { id: op.id, field: op.field } : { id: op.id, field: op.field, value: op.expect, left: op.value };
 }
@@ -1493,13 +1566,13 @@ function errorText(error) {
 const SERIES = { skip: 'אי אפשר לבטל עוד שבועות בסדרה הזאת, הרשימה מלאה. אפשר לסיים את החזרה ולפתוח סדרה חדשה', until: 'החזרה לא יכולה להסתיים לפני המפגש הראשון' };
 function failed(op, error) {
   used('fail.save');
-  op.error = (op.table === 'meetings' && error.code === 'invalid_value' && SERIES[error.field]) || errorText(error);
+  op.error = error.code === 'refused' ? error.message : (op.table === 'meetings' && error.code === 'invalid_value' && SERIES[error.field]) || errorText(error);
   op.stuck = 'failed';
   S.failed.push(op);
   diskPut(op);
   if (error.code === 'invalid_value' && op.field) S.errors[op.table + ':' + op.id + ':' + op.field] = op.error;
   showToast('לא נשמר: ' + op.error, 'פרטים', () => { hideToast(); S.sheet = { kind: 'sync' }; render(); });
-  if (error.code === 'not_found') scheduleRefresh(0);
+  if (error.code === 'not_found' || error.code === 'refused') scheduleRefresh(0);
 }
 
 /* ===================== loads ===================== */
@@ -1727,7 +1800,7 @@ function signedOut(wipe) {
   if (wipe || !had || same(store.get(KEY.token), had)) { store.del(KEY.token); store.del(KEY.cache); }
   S.verify = [];
   S.synced = 0;
-  if (wipe) { S.queue = []; S.failed = []; S.conflicts = []; S.drafts = {}; S.began = {}; S.where = {}; S.errors = {}; S.open = {}; S.ask = false; S.edits = {}; S.sessions = {}; S.savedAt = {}; S.parked = {}; S.moved = {}; store.del(KEY.queue); store.del(KEY.me); store.del(USAGE_KEY); S.me = ''; }
+  if (wipe) { store.del(MINE + S.me); S.queue = []; S.failed = []; S.conflicts = []; S.drafts = {}; S.began = {}; S.where = {}; S.errors = {}; S.open = {}; S.ask = false; S.edits = {}; S.sessions = {}; S.savedAt = {}; S.parked = {}; S.moved = {}; store.del(KEY.queue); store.del(KEY.me); store.del(USAGE_KEY); S.me = ''; }
   render();
 }
 async function signIn(code, errorEl, button) {
@@ -2020,9 +2093,10 @@ function field(table, row, name, o) {
     body = editor(table, row, name, type, spoken, at, problem);
   } else {
     const shown = fmtValue(table, name, value, row.id);
-    body = h('button', { type: 'button', class: 'val', 'aria-label': 'עריכת ' + spoken, 'data-k': 'val:' + key,
+    body = h('button', { type: 'button', class: 'val', 'data-k': 'val:' + key,
       onclick: () => { S.open['edit:' + key] = at; render(); focusKey(place(at, key)); } },
       problem ? h('span', { class: 'chip warn' }, 'לא קריא: ' + problem.raw) : (shown === '' ? h('span', { class: 'ph' }, o.placeholder || HINT[table + '.' + name] || 'לא מולא') : shown));
+    body.setAttribute('aria-label', 'עריכת ' + spoken + ': ' + body.textContent);
   }
   return h('div', { class: 'f' + (stacked ? ' stack' : ''), 'data-field': key }, h('div', { class: 'l' }, label),
     h('div', {}, body, h('span', { class: 'fs', role: 'status', 'data-fs': key }), problem && type.indexOf('enum:') === 0 ? h('div', { class: 'chip warn' }, 'לא קריא: ' + problem.raw) : null));
@@ -2089,11 +2163,12 @@ function unpark(key) {
   S.sheet = p.sheet;
   render();
 }
-function openAdd(table, names, preset, title, after) {
+/* `send` takes the row and gives the write to make of it, or the reason it cannot be made */
+function openAdd(table, names, preset, title, after, send) {
   const kept = parkKey({ kind: 'add', table: table, title: title, values: preset });
   if (S.parked[kept]) return unpark(kept);
   S.drafts = Object.keys(S.drafts).reduce((o, k) => { if (k.indexOf('new:') !== 0) o[k] = S.drafts[k]; return o; }, {});
-  S.sheet = { kind: 'add', table: table, names: names, values: Object.assign({}, preset), title: title, error: '', after: after };
+  S.sheet = { kind: 'add', table: table, names: names, values: Object.assign({}, preset), title: title, error: '', after: after, send: send };
   render();
   focusKey('new:' + names[0]);
 }
@@ -2134,14 +2209,18 @@ function addSheet(sh) {
     if (missing.length) { sh.error = 'חסר: ' + missing.map(n => F[sh.table][n][0]).join(', '); render(); return; }
     Object.keys(row).forEach(k => { if (row[k] === '' || row[k] === null || row[k] === undefined) delete row[k]; });
     row.id = sh.table === 'contacts' ? 'c-' + rnd() : newId();
+    const made = sh.send && sh.send(row);
+    if (typeof made === 'string') { sh.error = made; render(); return; }
     Object.keys(S.drafts).forEach(k => { if (k.indexOf('new:') === 0) delete S.drafts[k]; });
     S.sheet = null;
+    if (made) return enqueue(made);
     addRow(sh.table, row);
     if (sh.after) sh.after(row);
   };
   return h('form', { class: 'fields', onsubmit: submit, novalidate: true }, parts,
     sh.error ? h('div', { class: 'err', role: 'alert' }, sh.error) : null,
-    h('button', { type: 'submit', class: 'btn primary' }, 'הוספה'));
+    sh.send ? h('p', { class: 'tiny' }, 'שאר הפרטים נשארים, ושאר השבועות לא משתנים.') : null,
+    h('button', { type: 'submit', class: 'btn primary' }, sh.send ? 'הזזה' : 'הוספה'));
 }
 function newExpense(weekId) {
   openAdd('expenses', ['amount', 'what', 'payer_id', 'category', 'date', 'week_id', 'refund', 'note'],
@@ -2189,14 +2268,17 @@ const openWeek = (id, tab) => {
 };
 const title = (text, sub, action) => h('div', { class: 'title' }, h('div', {}, h('h1', {}, text), sub ? h('p', { class: 'sub' }, sub) : null), action || null);
 
-function summaryFilled(id) {
+const DEBRIEF = ['q_content', 'q_engagement', 'q_ops', 'q_food', 'lessons'];
+/* 'full': the four questions and the lessons. 'part': something was written. '': nothing */
+function summaryState(id) {
   const s = liveOrBlank('summaries', id);
-  return ['q_content', 'q_engagement', 'q_ops', 'q_food', 'q_content_note', 'q_engagement_note', 'q_ops_note', 'q_food_note', 'lessons', 'keep'].some(k => s[k]);
+  if (DEBRIEF.every(k => s[k])) return 'full';
+  return DEBRIEF.concat('q_content_note', 'q_engagement_note', 'q_ops_note', 'q_food_note', 'keep').some(k => s[k]) ? 'part' : '';
 }
 function beforeTasks(id) { return V.tasks.filter(t => t.week_id === id && (t.phase === 'before' || !t.phase)); }
 function weekState(w) {
   if (w.status === 'cancelled') return ['בוטל', ''];
-  if (w.status === 'held') return summaryFilled(w.id) ? ['סוכם', 'ok'] : ['התקיים', 'soft'];
+  if (w.status === 'held') { const sum = summaryState(w.id); return sum === 'full' ? ['סוכם', 'ok'] : [sum ? 'סיכום חלקי' : 'התקיים', 'soft']; }
   if (!w.date) return ['טרם נקבע', ''];
   if (w.date < V.today && isOver(w)) return ['מחכה לעדכון', 'warn'];
   const b = beforeTasks(w.id);
@@ -2298,35 +2380,49 @@ function stepRow(t, on, bare) {
     S.open[key] ? rowEditor('tasks', t.id, ['title', 'timing', 'owner_ids', 'note', 'due', 'phase', 'offset_days', 'week_id']) : null);
 }
 const quickLine = w => openAdd('tasks', ['title', 'timing', 'owner_ids'], { week_id: w.id, offset_days: 0, phase: 'during' }, 'שורה ללוז');
-const dayActions = w => h('div', { class: 'actions' }, btn('הדבקת לו״ז', () => openPaste(w.id), 'primary sm', { 'data-k': 'paste:' + w.id }), btn('+ שורה', () => quickLine(w), 'sm'),
-  S.route.name === 'home' ? btn('לכרטיס המפגש', () => openWeek(w.id, onNow(w) ? 'during' : 'before'), 'quiet sm') : null);
+/* on home the head of the screen holds the main action and leads to the card */
+const dayActions = w => h('div', { class: 'actions' }, btn('הדבקת לו״ז', () => openPaste(w.id), S.route.name === 'home' ? 'sm' : 'primary sm', { 'data-k': 'paste:' + w.id }), btn('+ שורה', () => quickLine(w), 'sm'));
+/* "mine" is remembered on this phone per manager, until that manager signs out */
+const MINE = 'fl.mine:';
+const dayMine = () => S.open['mine:' + S.me] === undefined ? Boolean(S.me) && store.get(MINE + S.me) === 1 : S.open['mine:' + S.me];
+function setMine(on) {
+  S.open['mine:' + S.me] = on;
+  if (on) store.set(MINE + S.me, 1); else store.del(MINE + S.me);
+  render();
+}
 function runCard(w) {
   const rows = dayRows(w).filter(t => t.timing !== ITEM);
-  const mine = !!S.open.dayMine;
+  const mine = dayMine();
   const shown = mine ? rows.filter(isMine) : rows;
+  const home = S.route.name === 'home';
   const live = onNow(w) ? nowNext(rows, w) : { now: [], next: [] };
   const open_ = rows.filter(t => !t.owner_ids.length).length;
   const loose = shown.filter(t => dayKey(t).indexOf('9999') === 0);
   const timed = shown.filter(t => loose.indexOf(t) < 0);
   const row = t => stepRow(t, live.now.indexOf(t) >= 0);
-  const line = (label, list) => list.length ? h('p', {}, h('b', {}, label + ' '), list.map(t => t.title + ' (' + ownersText(t.owner_ids) + ')').join(' · ')) : null;
   return h('section', { class: 'card', id: 'todo' }, h('header', {}, h('h2', {}, 'לוז המפגש'),
-      h('div', { class: 'seg by-owner' }, opt('כולם', !mine, () => { S.open.dayMine = false; render(); }), opt('שלי', mine, () => { S.open.dayMine = true; render(); }))),
-    live.now.length || live.next.length ? h('div', { class: 'nownext' }, line('עכשיו:', live.now), line('הבא' + (live.next.length ? ' ' + live.next[0].timing.slice(0, 5) : '') + ':', live.next)) : null,
+      h('div', { class: 'seg by-owner' }, opt('כולם', !mine, () => setMine(false)), opt('שלי', mine, () => setMine(true)))),
+    home ? null : nowBox(live),
     shown.length ? [timed.length ? h('div', { class: 'list' }, timed.map(row)) : null, loose.length ? [timed.length ? h('h3', { class: 'bring' }, 'בלי שעה') : null, h('div', { class: 'list' }, loose.map(row))] : null] : h('p', { class: 'empty' }, rows.length ? 'אין שורות שלך בלוז.' : 'עוד אין לוז ליום הזה. מדביקים את ההודעה מהווטסאפ.'),
-    mine && open_ ? h('p', { class: 'tiny' }, open_ + ' שורות בלי אחראי, מופיעות תחת "כולם".') : null,
+    mine && open_ ? h('p', { class: 'tiny' }, open_ === 1 ? 'שורה אחת בלי אחראי, מופיעה תחת "כולם".' : open_ + ' שורות בלי אחראי, מופיעות תחת "כולם".') : null,
     h('div', { class: 'foot' }, dayActions(w)));
+}
+function nowBox(live) {
+  const line = (label, list) => list.length ? h('p', {}, h('b', {}, label + ' '), list.map(t => t.title + ' (' + ownersText(t.owner_ids) + ')').join(' · ')) : null;
+  return live.now.length || live.next.length ? h('div', { class: 'nownext' }, line('עכשיו:', live.now), line('הבא' + (live.next.length ? ' ' + live.next[0].timing.slice(0, 5) : '') + ':', live.next)) : null;
 }
 function bringCard(w) {
   const items = dayRows(w).filter(t => t.timing === ITEM);
-  const mine = !!S.open.dayMine;
+  const mine = dayMine();
   const shown = mine ? items.filter(isMine) : items;
   const groups = {};
   shown.forEach(t => { const k = t.owner_ids.join(','); (groups[k] = groups[k] || []).push(t); });
   const rank = k => !k ? 99 : k.split(',').indexOf(S.me) >= 0 ? -1 : V.managers.findIndex(m => m.id === k.split(',')[0]);
+  const unseen = mine ? items.filter(t => !t.owner_ids.length).length : 0;
   return card([h('h2', {}, 'מי מביא מה'), btn('+ פריט', () => openAdd('tasks', ['title', 'owner_ids'], { week_id: w.id, offset_days: 0, phase: 'before', timing: ITEM }, 'מה מביאים למפגש'), 'sm')],
     shown.length ? Object.keys(groups).sort((a, b) => rank(a) - rank(b)).map(k => [h('h3', { class: 'bring' + (rank(k) < 0 ? ' mine' : '') }, ownersText(groups[k][0].owner_ids)), h('div', { class: 'list' }, groups[k].map(t => stepRow(t, false, true)))])
-      : h('p', { class: 'empty' }, items.length ? 'אין פריטים שלך.' : 'עוד לא נרשם מה מביאים.'));
+      : h('p', { class: 'empty' }, items.length ? 'אין פריטים שלך.' : 'עוד לא נרשם מה מביאים.'),
+    unseen ? h('p', { class: 'tiny unseen' }, (unseen === 1 ? 'פריט אחד בלי אחראי מוסתר' : unseen + ' פריטים בלי אחראי מוסתרים') + ' כי נבחר "שלי". ', btn('להציג הכל', () => setMine(false), 'quiet sm', { 'data-k': 'mine:off' })) : null);
 }
 /* tasks ahead: what is due on another day. A meeting's day tasks live on its card and end with it */
 const aheadTasks = () => V.tasks.filter(t => !isDayTask(t, V.weekById[t.week_id]));
@@ -2340,40 +2436,72 @@ function timeValue(w, name, label) {
 }
 const PUT_AWAY = 'fl.closed';
 const lastMeetings = () => { const over = V.weeks.filter(w => w.status !== 'cancelled' && isOver(w)).sort(byTime).reverse(); return over.filter(w => w.date === over[0].date); };
-function lastCard(w, i, asLine) {
+/* what a meeting that is over still waits for */
+function leftOf(w) {
+  const att = counts(w).att;
+  return [w.status !== 'held' && 'אישור שהתקיים', !['marks', 'manual', 'both'].includes(att.source) && 'נוכחות',
+    liveOrBlank('scores', w.id + ':' + S.me).score === null && 'ציון', summaryState(w.id) !== 'full' && 'סיכום'].filter(Boolean);
+}
+function lastCard(w, i, asLine, slim) {
   if ((store.get(PUT_AWAY) || []).indexOf(w.id) >= 0) return null;
   const tonight = w.date === V.today, held = w.status === 'held', at = i ? ':' + w.id : '';
   const att = counts(w).att;
   const marked = att.active - att.unknown;
   const arrived = att.source === 'marks' || att.source === 'manual' || att.source === 'both';
   const scored = liveOrBlank('scores', w.id + ':' + S.me).score !== null;
-  const summed = summaryFilled(w.id);
+  const sum = summaryState(w.id), summed = sum === 'full';
   const spent = liveRows_(V.T.expenses).filter(e => e.week_id === w.id).length;
   const toCard = text => btn(text, () => openWeek(w.id, 'after'), 'quiet sm', { 'data-k': (tonight ? 'today' : 'last') + at });
   /* the usual end passes while some evenings still run: one tap moves it ahead of the hour now */
   const until = hm(Math.ceil((minutesOf(clock(Date.now())) + 45) / 30) * 30);
   const still = tonight || (!held && lastNight(w)) ? btn('עוד לא נגמר · עד ' + until, () => setField('weeks', w.id, 'end', until), 'sm', { 'data-k': 'still' + at }) : null;
   if (asLine) {
-    const left = [!held && 'אישור שהתקיים', !arrived && 'נוכחות', !scored && 'ציון', !summed && 'סיכום'].filter(Boolean);
+    const left = leftOf(w);
     return left.length ? h('section', { class: 'card last-meeting' }, h('div', { class: 'foot' }, h('span', { class: 'small' }, h('b', {}, 'מ' + weekName(w) + ' נשאר: '), left.join(', ')), still, toCard('להשלים'))) : null;
   }
   if (held && arrived && scored && summed) {
     return tonight ? h('section', { class: 'card last-meeting' }, h('div', { class: 'foot' }, h('b', {}, 'המפגש של היום נסגר ✓'), still, toCard('לכרטיס'))) : null;
   }
   const chip = (done, text) => h('span', { class: 'chip ' + (done ? 'ok' : 'warn') }, text);
-  const step = (id, label, done, text) => h('button', { type: 'button', class: 'step-row', 'data-step': id, 'data-k': 'step-last:' + id + at,
-    onclick: () => { openWeek(w.id, 'after'); S.reveal = id; render(); } }, h('span', {}, label), chip(done, text));
+  const happened = () => btn('התקיים', () => setField('weeks', w.id, 'status', 'held'), 'primary sm', { 'data-k': 'held:' + w.id });
+  const putAway = () => { store.set(PUT_AWAY, (store.get(PUT_AWAY) || []).concat(w.id).slice(-30)); render(); };
+  const toStep = id => () => { openWeek(w.id, 'after'); S.reveal = id; render(); };
+  /* one next step: "happened" has its own button; after it, the first of these that is missing */
+  const first = held && (!arrived ? 'att' : !scored ? 'score' : !summed ? 'sum' : '');
+  /* on top of the next meeting it shows only what is left, so that what is mine still fits under them */
+  if (slim) {
+    const left = [!arrived && ['att', att.source === 'partial' ? 'נוכחות (' + marked + ' מתוך ' + att.active + ')' : 'נוכחות'], !scored && ['score', 'ציון'],
+      !summed && ['sum', sum ? 'סיכום חלקי' : 'סיכום'], !spent && ['exp', 'הוצאות']].filter(Boolean);
+    const to = left.length ? left[0][0] : 'att';
+    /* two meetings on one day are told apart by their names */
+    const which = lastMeetings().length > 1 ? w.title || weekName(w) : '';
+    /* while the evening still runs the bar's roll call is the primary button */
+    const barred = (meetingUnderWay() || {}).id === w.id;
+    const yes = held ? null : happened();
+    if (yes && barred) yes.classList.remove('primary');
+    return h('section', { class: 'card last-meeting slim' },
+      h('header', {}, h('h2', {}, which || (tonight ? 'המפגש' : 'המפגש האחרון · ' + shortDate(w.date))),
+        held ? null : h('span', { class: 'actions', 'data-step': 'held' }, yes, still),
+        tonight ? null : h('button', { type: 'button', class: 'x', 'aria-label': 'לא להציג שוב', onclick: putAway }, '×')),
+      !held && marked > 0 ? h('p', { class: 'small over' }, 'הנוכחות עוד לא נספרת. קודם "התקיים".') : null,
+      h('button', { type: 'button', class: 'btn sm miss ' + (held && !barred ? 'primary' : 'quiet'), 'data-step': to, 'data-k': (tonight ? 'today' : 'last') + at, onclick: toStep(to) },
+        left.length ? 'חסר: ' + left.map(x => x[1]).join(', ') : 'לכרטיס המפגש'),
+      held ? still : null);
+  }
+  const step = (id, label, done, text) => h('button', { type: 'button', class: 'step-row' + (id === first ? ' next' : ''), 'data-step': id, 'data-k': 'step-last:' + id + at,
+    onclick: toStep(id) }, h('span', {}, label), chip(done, text));
   return h('section', { class: 'card last-meeting' },
     h('header', {}, h('h2', {}, tonight ? 'המפגש של היום' : 'המפגש האחרון'), h('span', { class: 'tiny' }, weekName(w) + ' · ' + shortDate(w.date))),
-    h('div', { class: 'step-row', 'data-step': 'held' }, h('span', {}, held ? 'התקיים' : 'המפגש התקיים?'),
-      held ? chip(true, '✓') : btn('התקיים', () => setField('weeks', w.id, 'status', 'held'), 'primary sm', { 'data-k': 'held:' + w.id })),
     !held && marked > 0 ? h('p', { class: 'small over' }, 'הנוכחות שסומנה עוד לא נספרת באחוזים של אף אחד. לוחצים "התקיים" והיא נספרת.') : null,
-    step('att', 'נוכחות', arrived, arrived ? 'הגיעו ' + att.attended : att.source === 'partial' ? 'חלקי: סומנו ' + marked + ' מתוך ' + att.active : 'חסר'),
-    step('score', 'הציון שלי', scored, scored ? 'ניתן' : 'חסר'),
-    step('sum', 'סיכום', summed, summed ? 'מולא' : 'חסר'),
-    step('exp', 'הוצאות', spent > 0, spent ? spent + ' שורות' : 'לא נרשמו'),
+    h('div', { class: 'steps' },
+      h('div', { class: 'step-row', 'data-step': 'held' }, h('span', {}, held ? 'התקיים' : 'המפגש התקיים?'),
+        held ? chip(true, '✓') : happened()),
+      step('att', 'נוכחות', arrived, arrived ? 'הגיעו ' + att.attended : att.source === 'partial' ? marked + ' מתוך ' + att.active : 'חסר'),
+      step('score', 'הציון שלי', scored, scored ? 'ניתן' : 'חסר'),
+      step('sum', 'סיכום', summed, summed ? 'מולא' : sum ? 'חלקי' : 'חסר'),
+      step('exp', 'הוצאות', spent > 0, spent ? String(spent) : 'אין')),
     h('div', { class: 'foot' }, still, toCard('לכרטיס המפגש'),
-      btn('לא להציג שוב', () => { store.set(PUT_AWAY, (store.get(PUT_AWAY) || []).concat(w.id).slice(-30)); render(); }, 'quiet sm')));
+      btn('לא להציג שוב', putAway, 'quiet sm')));
 }
 /* yesterday's evening is not put away at midnight: until three it can still be going */
 const lastNight = w => w.date === addDays(V.today, -1) && minutesOf(clock(Date.now())) < 180;
@@ -2389,24 +2517,118 @@ function openRoll(w) {
   S.reveal = 'att';
   render();
 }
+/* ---- the first screen: the nearest meeting, what is mine for it, one next step. The rest is under it ---- */
+/* the head of the hero: which meeting and when. The arrival hour matters on the day and the day before, a missing
+   lead only near the meeting */
+function whenLine(w) {
+  const today = onNow(w), tomorrow = !today && w.date === addDays(V.today, 1);
+  const a = arrival(w), say = n => unread(w, n) ? '?' : a[n] || '?';
+  const bad = ['arrive', 'start', 'end'].map(n => unread(w, n)).filter(Boolean);
+  return h('p', { class: 'eyebrow times' }, today ? 'היום' : tomorrow ? 'מחר' : 'הבא: ' + longDate(w.date), ' · ', nbox(say('start') + '–' + say('end')),
+    (today || tomorrow) && (meetingUnderWay() || {}).id !== w.id || unread(w, 'arrive') ? [' · הכנות מ-', nbox(say('arrive'))] : null,
+    !w.lead_ids.length && dayDiff(w.date, V.today) <= 7 ? ' · בלי מוביל' : null,
+    bad.length ? h('em', {}, ' · לא קריא: ' + bad.map(x => x.raw).join(', ')) : null);
+}
+function heroCard(w, gave) {
+  const today = onNow(w);
+  const rows = dayRows(w).filter(x => x.timing !== ITEM);
+  /* from the managers' arrival the roll call is the main step, and it stands in the bar */
+  const during = today && (meetingUnderWay() || {}).id === w.id;
+  /* one primary button on a screen: not here when the last meeting's card or the bar holds it */
+  const main = gave || meetingUnderWay() ? 'ghost' : 'primary';
+  const open = () => openWeek(w.id, today ? 'during' : 'before');
+  const next = gave ? null : !rows.length ? btn('הדבקת לו״ז', () => openPaste(w.id), main, { 'data-k': 'hero:paste' })
+    : !today || during ? btn('לכרטיס המפגש', open, main, { 'data-k': 'hero:card' })
+      : btn('ללוז של היום', () => { S.reveal = 'todo'; render(); }, main, { 'data-k': 'hero:todo' });
+  const spend = today ? btn('+ הוצאה', () => newExpense(w.id), 'ghost', { 'data-k': 'exp:home' }) : null;
+  /* the hero has one way to the meeting card, where all of it is edited: its button, or else the title itself */
+  const name = w.title || 'מפגש ' + shortDate(w.date);
+  const head = next && next.getAttribute('data-k') === 'hero:card' ? name
+    : h('button', { type: 'button', class: 'to-card', 'data-k': 'hero:card', onclick: open }, name, h('span', { 'aria-hidden': 'true' }, ' ‹'));
+  return h('section', { class: 'hero day' },
+    whenLine(w),
+    h('h1', { class: (w.title || '').length > 36 ? 'long' : null }, head),
+    today ? nowBox(nowNext(rows, w)) : null,
+    h('p', { class: 'where' }, (w.location || 'מיקום לא נקבע') + ' · ' + (w.guest ? 'אורח: ' + w.guest : 'אורח לא נקבע')),
+    next || spend ? h('div', { class: 'actions go' }, next, spend) : null);
+}
+/* one of my open tasks for the meeting, on one line; the whole of it is in its editor */
+function mineRow(t, w, late) {
+  const key = 'tasks:' + t.id;
+  const when = late ? 'באיחור ' + shortDate(t.dueOn) : t.timing === ITEM ? 'להביא' : /\d/.test(t.timing || '') ? nbox(t.timing) : !isDayTask(t, w) && t.dueOn ? 'עד ' + shortDate(t.dueOn) : '';
+  return h('div', { class: 'item', 'data-mine': t.id }, h('div', { class: 'row' },
+    h('button', { type: 'button', class: 'tick', role: 'checkbox', 'aria-checked': 'false', 'aria-label': t.title, onclick: () => setField('tasks', t.id, 'done', true) }, h('i', {}, '✓')),
+    h('button', { type: 'button', class: 'main', 'data-k': 'me:' + t.id, 'aria-expanded': S.open[key] ? 'true' : 'false', onclick: toggle(key) },
+      h('span', { class: 't' }, t.title), h('span', { class: 'w' + (late ? ' over' : '') }, when, pend(t)))),
+    S.open[key] ? rowEditor('tasks', t.id) : null);
+}
+function mineCard(w, links) {
+  const open = V.tasks.filter(x => x.week_id === w.id && x.phase !== 'after' && !x.done);
+  const late = x => Boolean(!isDayTask(x, w) && x.dueOn && x.dueOn < V.today);
+  /* on the day itself what is mine today comes first, then what is late; before it, what is late */
+  const today = onNow(w);
+  const mine = open.filter(isMine).sort((a, b) => (today && isDayTask(b, w) - isDayTask(a, w)) || late(b) - late(a) || (a.dueOn || '').localeCompare(b.dueOn || '') || dayKey(a).localeCompare(dayKey(b)));
+  /* what nobody took is counted here, and a tap shows exactly those rows, wherever on the meeting they live.
+     A row being edited stays until it is closed, though it may have just got its owner */
+  const loose = open.filter(x => !x.owner_ids.length || needsOwner(x));
+  const asked = S.open.loose ? open.filter(x => loose.indexOf(x) >= 0 || S.open['tasks:' + x.id]) : [];
+  const chip = loose.length ? h('button', { type: 'button', class: 'chip warn loose', 'data-k': 'loose', 'aria-expanded': asked.length ? 'true' : 'false',
+    onclick: () => { open.forEach(x => { delete S.open['tasks:' + x.id]; }); toggle('loose')(); } }, loose.length + ' בלי אחראי') : null;
+  /* while it runs, what runs now and the roll call come first: one row of mine */
+  const limit = today && (meetingUnderWay() || {}).id !== w.id ? 2 : 1;
+  const shown = S.open.mineMore ? mine : mine.slice(0, limit);
+  /* the button says how many of the folded ones are late */
+  const hiddenLate = mine.slice(limit).filter(late).length;
+  const rest = mine.length - limit;
+  const lateWord = !hiddenLate ? '' : (hiddenLate === rest ? '' : ' · ' + hiddenLate) + ' באיחור';
+  const more = rest > 0 && !asked.length ? btn(S.open.mineMore ? 'פחות' : 'עוד ' + rest + lateWord, toggle('mineMore'), 'quiet sm', { 'data-k': 't:mineMore' }) : null;
+  const rows = list => h('div', { class: 'list' }, list.map(x => mineRow(x, w, late(x))));
+  return h('section', { class: 'card mine-card' },
+    h('header', {}, h('h2', {}, 'עליך למפגש'), h('span', { class: 'actions' }, chip, more)),
+    asked.length ? [h('h3', { class: 'bring' }, 'בלי אחראי'), rows(asked)]
+      : mine.length ? rows(shown) : h('p', { class: 'small muted' }, 'אין לך משימות פתוחות למפגש.'),
+    h('div', { class: 'links-in' }, links));
+}
 function screenHome() {
   const w = dayWeek();
-  /* on a meeting day the meeting and its run sheet come first: what is left of the last one waits under them */
   const meetingNow = onNow(w);
-  const back = lastMeetings().map((m, i) => lastCard(m, i, meetingNow));
-  const ahead = aheadTasks().filter(t => !t.done && isMine(t));
-  const late = ahead.filter(t => t.dueOn && t.dueOn < V.today).length;
-  const link = h('button', { type: 'button', class: 'card link', 'data-k': 'ahead', onclick: () => go({ name: 'forward' }) },
-    h('b', {}, ahead.length + ' משימות קדימה שלי'), late ? h('span', { class: 'over' }, late + ' באיחור') : null, h('span', { 'aria-hidden': 'true' }, '‹'));
-  if (!w) return [...back, h('section', { class: 'hero' }, h('p', { class: 'eyebrow' }, 'מועדון ' + (setting('club_name') || '')), h('h1', {}, 'אין מפגש מתוכנן'), h('p', { class: 'meta' }, 'קובעים תאריך לאחד השבועות במפה.'), h('div', { class: 'actions', style: 'margin-top:16px' }, btn('למפת השבועות', () => go({ name: 'map' }), 'primary'))), link];
-  const hero = h('section', { class: 'hero day' },
-    h('p', { class: 'eyebrow' }, onNow(w) ? 'היום המפגש' : 'המפגש הקרוב · ' + relDay(w.date)),
-    h('h1', { class: (w.title || '').length > 36 ? 'long' : null }, tv('weeks', w, 'title', w.title || weekName(w))),
-    h('p', { class: 'meta line' }, tv('weeks', w, 'number', weekName(w)), tv('weeks', w, 'date', longDate(w.date)), tv('weeks', w, 'location', w.location || 'מיקום לא נקבע')),
-    h('div', { class: 'times' }, timeValue(w, 'arrive', 'הכנות מ-'), timeValue(w, 'start', 'התכנסות'), timeValue(w, 'end', 'סיום')),
-    h('p', { class: 'meta line' }, tv('weeks', w, 'guest', w.guest ? 'אורח: ' + w.guest : 'אורח לא נקבע'), tv('weeks', w, 'lead_ids', 'מוביל: ' + (w.lead_ids.length ? listNames(w.lead_ids) : 'עוד לא נקבע'))));
-  const cols = h('div', { class: 'cols' }, h('div', {}, hero, edits('weeks', w, HERO), runCard(w)), h('div', {}, bringCard(w), link));
-  return meetingNow ? [cols, ...back] : [...back, cols];
+  const last = lastMeetings();
+  /* the day of a meeting and the day after it, what is left of it comes first; later it is one line */
+  const after = !meetingNow && last.length > 0 && last[0].date >= addDays(V.today, -1);
+  const back = meetingNow || after || !w ? last.map((m, i) => lastCard(m, i, meetingNow, after)) : [];
+  /* one filled button on the screen, however many cards stand here: the first keeps it */
+  const filled = back.reduce((all, el) => el ? all.concat(Array.from(el.querySelectorAll('.primary, .step-row.next'))) : all, []);
+  filled.slice(1).forEach(b => b.classList.remove('primary', 'next'));
+  const ahead = aheadTasks().filter(x => !x.done && isMine(x));
+  const late = ahead.filter(x => x.dueOn && x.dueOn < V.today).length;
+  const chevron = () => h('span', { 'aria-hidden': 'true' }, '‹');
+  const link = h('button', { type: 'button', 'data-k': 'ahead', onclick: () => go({ name: 'forward' }) },
+    h('b', {}, 'קדימה: ' + ahead.length), late ? h('span', { class: 'over' }, late + ' באיחור') : null, chevron());
+  const next = canMeet() ? nextTeam() : null;
+  const teamDay = next && (next.date === V.today ? 'היום' : next.date === addDays(V.today, 1) ? 'מחר' : '');
+  const team = next ? h('button', { type: 'button', 'data-k': 'team-next', onclick: () => openCard('team', next.m.id, next.date) },
+    teamDay ? h('div', { class: 'one' }, h('b', {}, next.m.title), h('span', {}, teamDay, next.m.start ? [' · ', nbox(next.m.start)] : null))
+      : h('div', { class: 'two' }, h('b', {}, next.m.title), h('span', {}, 'פגישת צוות · ' + longDate(next.date), next.m.start ? [' · ', nbox(next.m.start)] : null)), chevron()) : null;
+  /* a managers' meeting belongs to the first screen only when it is today or tomorrow */
+  const soon = next && next.date <= addDays(V.today, 1);
+  const links = (...rows) => h('section', { class: 'card links' }, rows);
+  if (!w) return [...back, h('section', { class: 'hero' }, h('p', { class: 'eyebrow' }, 'מועדון ' + (setting('club_name') || '')), h('h1', {}, 'אין מפגש מתוכנן'), h('p', { class: 'meta' }, 'קובעים תאריך לאחד השבועות במפה.'), h('div', { class: 'actions', style: 'margin-top:16px' }, btn('למפת השבועות', () => go({ name: 'map' }), filled.length ? '' : 'primary'))), links(link, team)];
+  /* an older meeting with something left: one line that says what, and opens its card in place */
+  const older = meetingNow || after ? [] : last.map((m, i) => {
+    const full = lastCard(m, i, false);
+    const left = full ? leftOf(m) : [];
+    if (!left.length) return null;
+    const key = 'last:' + m.id;
+    return { row: h('button', { type: 'button', 'data-k': key, 'aria-expanded': S.open[key] ? 'true' : 'false', 'aria-label': 'נשאר מ' + weekName(m) + ': ' + left.join(', '), onclick: toggle(key) },
+      h('b', {}, 'נשאר מהקודם: ' + left.length), chevron()), card: S.open[key] ? full : null };
+  }).filter(Boolean);
+  /* with the last meeting's card on top, the hero under it has no button of its own */
+  const gave = after && back.some(el => el && el.matches('.slim'));
+  const cols = h('div', { class: 'cols' },
+    /* on a phone the first screen is this block and nothing else; what comes under it starts below the fold */
+    h('div', {}, h('div', { class: 'first' }, after ? back : null, heroCard(w, gave), mineCard(w, [soon ? team : null, h('div', { class: 'pair' }, link, older.map(x => x.row))]), older.map(x => x.card)), runCard(w)),
+    h('div', {}, bringCard(w), team && !soon ? links(team) : null));
+  return meetingNow ? [cols, ...back] : [cols];
 }
 
 /* ===================== the week by hours ===================== */
@@ -2419,6 +2641,8 @@ const weekStart = d => addDays(d, -new Date(d + 'T00:00:00Z').getUTCDay());
 const calFirst = () => S.route.at || weekStart(V.today);
 const inWeek = (d, first) => Boolean(d) && d >= first && dayDiff(d, first) < 7;
 const canMeet = () => Boolean(S.snap && (S.snap.features || []).indexOf('meetings') >= 0);
+/* one week of a series is moved, or a moved one brought back, only by a script that does each as one change */
+const oneStep = () => Boolean(S.snap && ['move_week', 'restore_week'].every(f => (S.snap.features || []).indexOf(f) >= 0));
 /* "cancelled weeks" is a text cell that can be typed in the sheet: a date as stored or as said, anything else is passed over */
 const words = text => String(text || '').split(',').map(s => s.trim()).filter(Boolean);
 function dayOf(word) {
@@ -2445,6 +2669,62 @@ function fallsOn(m, first) {
     if ((m.until && d > m.until) || isSkipped(m, d)) return '';
   }
   return inWeek(d, first) ? d : '';
+}
+/* the managers' next meeting from now on, a cancelled week passed over */
+function nextTeam() {
+  const now = minutesOf(clock(Date.now()));
+  return liveRows_(V.T.meetings).map(m => {
+    const ahead = d => d > V.today || (d === V.today && !(teamTimes(m).to <= now && teamTimes(m).to !== null));
+    let d = m.date;
+    if (d && m.repeat === 'weekly') {
+      d = seriesDay(m, V.today);
+      for (let i = 0; i < 60 && (isSkipped(m, d) || !ahead(d)); i++) d = addDays(d, 7);
+      if ((m.until && d > m.until) || isSkipped(m, d)) return null;
+    }
+    return d && ahead(d) ? { m: m, date: d } : null;
+  }).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date) || (teamTimes(a.m).from || 0) - (teamTimes(b.m).from || 0))[0] || null;
+}
+/* the meeting a week was moved to carries that week and the series in its id, so what was moved can be told apart */
+const movedId = (m, day) => ('mv.' + weekStart(day) + '.' + m.id).slice(0, 110);
+/* the week a row was moved from, when it is a moved week of this series and still there; else '' */
+function movedWeek(r, m) {
+  const week = r.id.slice(3, 13);
+  if (r.deleted || r.id.indexOf('mv.') !== 0 || !dayOf(week)) return '';
+  const base = movedId(m, week);
+  return r.id === base || (r.id.indexOf(base + '.') === 0 && /^\d+$/.test(r.id.slice(base.length + 1))) ? week : '';
+}
+const movedTo = (rows, m, day) => rows.find(r => movedWeek(r, m) === weekStart(day));
+/* why a week may not be moved, by these rows; '' when it may */
+function moveRefusal(rows, move) {
+  const m = rows.find(r => r.id === move.series);
+  if (!m || m.deleted) return 'הסדרה נמחקה בינתיים';
+  if (m.repeat !== 'weekly') return 'הפגישה כבר לא חוזרת כל שבוע';
+  const there = movedTo(rows, m, move.from);
+  if (there) return 'השבוע הזה כבר הוזז ל-' + shortDate(there.date) + '. לא נוספה פגישה נוספת';
+  if (isSkipped(m, move.from) || (m.until && move.from > m.until)) return 'השבוע הזה כבר בוטל או הוזז בינתיים. לא נוספה פגישה';
+  const inSeries = weekStart(move.to) !== weekStart(move.from) && move.to === seriesDay(m, move.to) && !isSkipped(m, move.to) && !(m.until && move.to > m.until);
+  return inSeries || rows.some(r => r.date === move.to && movedWeek(r, m)) ? 'ביום הזה כבר יש את הפגישה הזאת. לא נוספה פגישה' : '';
+}
+/* one week of a series moved: one request, and the script checks the week again under its own lock */
+function moveMeeting(m, opened) {
+  const day = seriesDay(m, opened);
+  openAdd('meetings', ['date', 'start', 'place'], { title: m.title, date: day, start: m.start, minutes: m.minutes, place: m.place, who_ids: m.who_ids, note: m.note },
+    'הזזת המועד של ' + longDate(day), null, row => {
+      const now = rowOf('meetings', m.id);
+      const from = now ? seriesDay(now, opened) : day;
+      if (now && row.date === from && row.start === now.start && (row.place || '') === (now.place || '')) return 'זה המועד שכבר רשום';
+      const why = moveRefusal(V.T.meetings, { series: m.id, from: from, to: row.date });
+      if (why) return why;
+      row.id = movedId(now, from);
+      for (let n = 2; V.T.meetings.some(r => r.id === row.id); n++) row.id = movedId(now, from) + '.' + n;
+      return { action: 'move_week', table: 'meetings', id: m.id, date: from, row: row, said: 'המועד הוזז' };
+    });
+}
+/* one cancelled week comes back, and with a moved one the meeting it was moved to goes */
+function bringBack(m, day) {
+  const moved = movedTo(V.T.meetings, rowOf('meetings', m.id), day);
+  if (moved) S.removed['meetings:' + moved.id] = true;
+  enqueue({ action: 'restore_week', table: 'meetings', id: m.id, date: day, copy: moved ? moved.id : '', said: moved ? 'המועד המקורי חזר' : 'המועד חזר' });
 }
 /* a meeting of the club, from arrival to end, in minutes of its day */
 function clubTimes(w) {
@@ -2661,12 +2941,27 @@ function teamCard(m, opened) {
   return [h('p', {}, h('b', {}, longDate(date)), dropped ? ' · המועד הזה בוטל' : at.from === null ? '' : [' · ', hours(at)], weekly ? ' · כל שבוע' + (m.until ? ' עד ' + shortDate(m.until) : '') : ''),
     h('p', { class: 'small' }, 'משתתפים: ' + who),
     skipNote(m),
+    /* a week that meets twice, on its own day and where it was moved: said until one of the two is gone */
+    !weekly || !oneStep() ? null : V.T.meetings.filter(r => movedWeek(r, m) >= weekStart(V.today) && !isSkipped(m, movedWeek(r, m))).map(r => {
+      const own = seriesDay(m, movedWeek(r, m));
+      return m.until && own > m.until ? null : h('div', { class: 'twice' },
+        h('p', { class: 'small over', role: 'status' }, 'השבוע של ' + shortDate(own) + ' מופיע פעמיים: גם במועד הרגיל וגם ב-' + shortDate(r.date) + '.'),
+        h('div', { class: 'actions' }, btn('להשאיר רק את ' + shortDate(r.date), () => setField('meetings', m.id, 'skip', skipped(rowOf('meetings', m.id)).concat(own).sort().join(', ')), 'sm', { 'data-k': 'cal:keep-new' }),
+          btn('להשאיר רק את ' + shortDate(own), () => removeRow('meetings', r.id), 'sm', { 'data-k': 'cal:keep-old' })));
+    }),
     h('div', { class: 'actions cal-do' }, at.from === null || dropped ? null : googleButton('meetings', m.id, event),
+      weekly && !dropped && oneStep() ? btn('הזזת המועד הזה', then(now => moveMeeting(now, opened)), '', { 'data-k': 'cal:move' }) : null,
       link ? h('a', { class: 'btn', href: link, target: '_blank', rel: 'noopener noreferrer' }, 'פתיחת הקישור') : null),
     weekly && !series ? h('p', { class: 'tiny' }, 'יש בהמשך שבוע מבוטל, ולכן ליומן נוסף רק המועד הזה.') : null,
     weekly ? h('p', { class: 'tiny' }, 'שינוי כאן חל על כל השבועות. התאריך הוא של הפעם הראשונה.') : null,
     rowEditor('meetings', m.id, ROW.meetings.filter(n => weekly || n !== 'until'), { noDelete: true }),
-    off.length ? h('div', { class: 'actions' }, h('span', { class: 'small' }, 'בוטל ב-' + off.map(shortDate).join(', ')), btn('להחזיר', () => setField('meetings', m.id, 'skip', ''), 'quiet sm')) : null,
+    !oneStep() ? off.length ? h('div', { class: 'actions' }, h('span', { class: 'small' }, 'בוטל ב-' + off.map(shortDate).join(', ')), btn('להחזיר', () => setField('meetings', m.id, 'skip', ''), 'quiet sm')) : null
+    : off.map(d => {
+      const to = movedTo(V.T.meetings, m, d);
+      return h('div', { class: 'actions' }, h('span', { class: 'small' }, to ? 'המועד של ' + shortDate(d) + ' הוזז ל-' + shortDate(to.date) : 'בוטל ב-' + shortDate(d)),
+        btn(to ? 'להחזיר למועד המקורי' : 'להחזיר', () => bringBack(m, d), 'quiet sm',
+          { 'aria-label': 'להחזיר את ' + shortDate(d) + (to ? ' ולמחוק את המועד ב-' + shortDate(to.date) : ''), 'data-k': 'cal:back:' + d }));
+    }),
     h('div', { class: 'foot' }, weekly ? [
       dropped ? null : btn('ביטול בשבוע הזה', then((now, day) => setField('meetings', m.id, 'skip', skipped(now).concat(day).sort().join(', '))), 'sm', { 'data-k': 'cal:drop-once' }),
       !dropped && date > m.date ? btn('סיום החזרה מכאן', then((now, day) => setField('meetings', m.id, 'until', addDays(day, -1))), 'sm', { 'data-k': 'cal:drop-after' }) : null,
@@ -3218,7 +3513,7 @@ function screenMap() {
   const action = (text, w, ...buttons) => waiting.push(h('div', { class: 'row' }, h('div', { class: 'main' }, h('span', { class: 't' }, text), h('span', { class: 's' }, weekName(w) + ' · ' + shortDate(w.date))), h('div', { class: 'actions' }, buttons)));
   V.weeks.filter(x => x.status === 'planned' && x.date && x.date < V.today && isOver(x)).forEach(x => action('התקיים המפגש?', x,
     btn('התקיים', () => setField('weeks', x.id, 'status', 'held'), 'sm primary'), btn('בוטל', () => setField('weeks', x.id, 'status', 'cancelled'), 'sm')));
-  V.weeks.filter(x => x.status === 'held' && !summaryFilled(x.id)).forEach(x => action('חסר סיכום', x, btn('למילוי', () => openWeek(x.id, 'after'), 'sm')));
+  V.weeks.filter(x => x.status === 'held' && summaryState(x.id) !== 'full').forEach(x => action(summaryState(x.id) ? 'סיכום חלקי' : 'חסר סיכום', x, btn('למילוי', () => openWeek(x.id, 'after'), 'sm')));
   V.weeks.filter(x => x.status === 'held' && liveOrBlank('scores', x.id + ':' + S.me).score === null).forEach(x => action('הציון שלך חסר', x, btn('לדרג', () => openWeek(x.id, 'after'), 'sm')));
   const [shown, more] = fold('gapsMore', waiting, 3);
   return [title('מפת השבועות', 'כל מפגשי השנה. לחיצה פותחת את הכרטיס.', btn('+ מפגש', newWeek, 'primary')),
@@ -3302,15 +3597,20 @@ function peopleGate(render_) {
   if (S.peopleError) return card(null, h('p', { class: 'empty' }, S.peopleError), btn('לנסות שוב', () => { S.peopleError = ''; loadPeople(); render(); }, 'sm'));
   return card(null, h('p', { class: 'tiny', style: 'margin-bottom:8px' }, 'מביא את הרשימה מהגיליון הפרטי'), h('div', { class: 'skel' }), h('div', { class: 'skel' }));
 }
-function markButtons(weekId, member) {
+/* `lead` is the name, when the marks stand beside it on one line (the roll call) */
+function markButtons(weekId, member, lead) {
   const id = weekId + ':' + member.id;
   const a = liveOrBlank('attendance', id);
   const cur = a.state || 'unknown';
   const set = s => setField('attendance', id, 'state', s, true);   /* a second tap keeps it; clearing is under "..." */
   const extra = S.open['mk:' + id] || cur === 'left_early' || cur === 'absent_notice';
-  return [h('div', { class: 'seg' }, ['came', 'late', 'absent'].map(s => opt(ENUMS.attend[s], cur === s, () => set(s), s)),
-    extra ? [opt('יצא מוקדם', cur === 'left_early', () => set('left_early'), 'late'), opt('הודיע', cur === 'absent_notice', () => set('absent_notice'), 'absent', { title: ENUMS.attend.absent_notice })] : null,
-    opt('…', false, toggle('mk:' + id), '', { 'aria-label': 'הערה ועוד אפשרויות', 'aria-expanded': S.open['mk:' + id] ? 'true' : 'false', 'data-k': 'mk:' + id })),
+  const whose = (text, o) => Object.assign({ 'aria-label': text + ', ' + member.name }, o);
+  const marks = ['came', 'late', 'absent'].map(s => opt(ENUMS.attend[s], cur === s, () => set(s), s, whose(ENUMS.attend[s])));
+  const rest = extra ? [opt('יצא מוקדם', cur === 'left_early', () => set('left_early'), 'late', whose('יצא מוקדם')),
+    opt('הודיע', cur === 'absent_notice', () => set('absent_notice'), 'absent', whose('הודיע', { title: ENUMS.attend.absent_notice }))] : null;
+  const more = opt('…', false, toggle('mk:' + id), '', { 'aria-label': 'הערה ועוד אפשרויות, ' + member.name, 'aria-expanded': S.open['mk:' + id] ? 'true' : 'false', 'data-k': 'mk:' + id });
+  return [lead ? [h('div', { class: 'mk' }, lead, h('div', { class: 'seg' }, marks, more)), rest ? h('div', { class: 'seg' }, rest) : null]
+    : h('div', { class: 'seg' }, marks, rest, more),
     S.open['mk:' + id] ? [cur === 'unknown' ? null : btn('ניקוי הסימון', () => set('unknown'), 'quiet sm', { 'data-k': 'mkc:' + id }), field('attendance', a, 'note')] : null];
 }
 /* The numbers used for a meeting, and where each one comes from. Full marks win; else a typed number wins. */
@@ -3351,8 +3651,7 @@ function attendanceCard(w) {
       used.att.source === 'marks' ? null : [h('p', { class: 'tiny' }, (used.att.source === 'both' ? '' : 'חסרים סימונים. ') + 'במספרי המפגש: ' + SOURCE[used.att.source]), countLine(w)],
       members.length ? h('div', { class: 'list' }, members.map(m => {
         const a = liveOrBlank('attendance', w.id + ':' + m.id);
-        return h('div', { class: 'row', style: 'display:block', 'data-member': m.id }, h('div', { class: 'actions', style: 'justify-content:space-between;margin-bottom:6px' },
-          h('b', {}, m.name), h('span', {}, (a.state || 'unknown') === 'unknown' ? h('span', { class: 'tiny' }, 'לא ידוע') : null, pend(a))), markButtons(w.id, m));
+        return h('div', { class: 'row call', 'data-member': m.id }, markButtons(w.id, m, h('div', { class: 'who-is' + (/\S{14}/.test(m.name) ? ' unbroken' : '') }, h('b', {}, m.name), ' ', pend(a))));
       })) : h('p', { class: 'empty' }, 'אין רשומים פעילים למפגש הזה.'),
       h('div', { class: 'foot' }, btn('מי שינה', () => openLog('attendance', null, 'people'), 'quiet sm'))));
   });
@@ -3375,10 +3674,24 @@ function scoresCard(w) {
         open ? [field('scores', s, 'score', { label: '' }), field('scores', s, 'comment', { placeholder: 'שורה אחת, לא חובה' })] : (s.comment ? h('p', { class: 'small muted' }, s.comment) : null));
     })));
 }
+const RARE = ['special', 'weather', 'match_pct', 'success_pct'];
+const SOCIAL = ['post_before', 'post_knowledge', 'post_after', 'post_on_time', 'ig_start', 'ig_end', 'ig_likes', 'ig_comments', 'ig_reach', 'li_followers', 'social_note'];
 function summaryCards(w) {
   const s = liveOrBlank('summaries', w.id);
   const stored = rowOf('summaries', w.id);
   const f = (n, o) => field('summaries', s, n, o);
+  /* holds something a person has to see: a value, a cell that did not read, or typing that is not settled */
+  const holds = n => {
+    const key = 'summaries:' + s.id + ':' + n;
+    return !(blank(s[n]) || s[n] === undefined) || (s.problems || []).some(p => p.field === n) ||
+      S.edits[key] !== undefined || S.drafts[key] !== undefined || S.errors[key] !== undefined || S.open['edit:' + key] !== undefined;
+  };
+  const rareKey = 'sec_rare:' + w.id;
+  const hidden = S.open[rareKey] ? [] : RARE.filter(n => !holds(n));
+  const socKey = 'sec_soc:' + w.id;
+  /* a filled value is counted in the closed card; only unsettled typing or a bad cell holds it open */
+  const social = S.open[socKey] || SOCIAL.some(n => holds(n) && (blank(s[n]) || S.open['edit:summaries:' + s.id + ':' + n] !== undefined));
+  const filled = SOCIAL.filter(n => !blank(s[n]) && s[n] !== undefined).length;
   const att = counts(w).att;
   const growth = s.ig_start !== null && s.ig_end !== null ? s.ig_end - s.ig_start : null;
   const warn = h('p', { class: 'chip warn', style: 'white-space:normal;border-radius:10px;padding:8px 12px' }, 'הגיליון המשותף פתוח לכל מי שיש לו קישור לתיקייה. לא לכתוב כאן פרטים אישיים על חברים.');
@@ -3389,10 +3702,13 @@ function summaryCards(w) {
     withId('sum-att', card([h('h2', {}, 'נוכחות ומעקבים'), h('span', { class: 'chip' }, SOURCE[att.source])],
       countLine(w),
       COUNTS.map(n => f(n, { label: F.summaries[n][0] + ' (ידני)' })),
-      ['thanks_sent', 'gift_given', 'recap_sent'].map(n => f(n)), f('special'), f('weather'), f('match_pct'), f('success_pct'))),
+      ['thanks_sent', 'gift_given', 'recap_sent'].map(n => f(n)),
+      RARE.filter(n => hidden.indexOf(n) < 0).map(n => f(n)),
+      hidden.length ? h('div', { class: 'foot' }, btn('+ ' + hidden.map(n => F.summaries[n][0]).join(', '), toggle(rareKey), 'quiet sm', { 'data-k': rareKey })) : null)),
     card([h('h2', {}, 'סושיאל'), growth === null ? null : h('button', { type: 'button', class: 'chip tv', 'data-k': 'growth:' + w.id, onclick: () => { const key = 'summaries:' + w.id + ':ig_end'; S.open['edit:' + key] = ''; render(); focusKey(key); } }, h('span', {}, 'גידול ', nbox((growth > 0 ? '+' : '') + growth)))],
-      ['post_before', 'post_knowledge', 'post_after', 'post_on_time', 'ig_start', 'ig_end', 'ig_likes', 'ig_comments', 'ig_reach', 'li_followers', 'social_note'].map(n => f(n)),
-      h('div', { class: 'foot' }, btn('מי שינה בסיכום', () => openLog('summaries', w.id), 'quiet sm'))),
+      social ? SOCIAL.map(n => f(n)) : h('p', { class: 'small muted' }, filled ? 'מולאו ' + filled + ' מתוך ' + SOCIAL.length + ' שדות.' : 'עוד לא מולא.'),
+      h('div', { class: 'foot' }, btn(social ? 'להסתיר' : 'להציג', toggle(socKey), 'sm', { 'data-k': socKey, 'aria-expanded': social ? 'true' : 'false' }),
+        btn('מי שינה בסיכום', () => openLog('summaries', w.id), 'quiet sm'))),
     peopleGate(() => {
       const n = liveOrBlank('week_notes', w.id);
       return card([h('h2', {}, 'הערות אישיות'), h('span', { class: 'chip ok' }, 'פרטי')], h('p', { class: 'tiny' }, 'נשמר בגיליון אנשי הקשר, לא בתיקיית המועדון.'),
@@ -3916,7 +4232,7 @@ function screenDeleted(r) {
   return [title('נמחקו', 'שחזור מחזיר את השורה כמו שהייתה, ואז אפשר לערוך אותה.'), scopeSwitch(r), r.scope === 'people' ? peopleGate(list) : list()];
 }
 
-const VERBS = { set: 'שינוי', add: 'הוספה', delete: 'מחיקה', restore: 'שחזור', undo: 'ביטול שינוי', mark_all: 'סימון כולם', undo_mark_all: 'ביטול סימון כולם', contacted: 'דיברנו', undo_contacted: 'ביטול שיחה', heal: 'תיקון מזהה' };
+const VERBS = { move_week: 'הזזת מועד', restore_week: 'החזרת מועד', set: 'שינוי', add: 'הוספה', delete: 'מחיקה', restore: 'שחזור', undo: 'ביטול שינוי', mark_all: 'סימון כולם', undo_mark_all: 'ביטול סימון כולם', contacted: 'דיברנו', undo_contacted: 'ביטול שיחה', heal: 'תיקון מזהה' };
 /* a line of the history as one value to put back. Private values are not in the history, unreadable ones are not values */
 function loggedBack(e, scope) {
   if (e.action === 'mark_all') return undefined;
@@ -3938,7 +4254,7 @@ function logEntry(e, scope) {
     const out = fmtValue(e.table, e.field, v, e.row_id);
     return out === '' ? 'ריק' : out;
   };
-  const canUndo = ['set', 'add', 'delete', 'restore', 'undo', 'mark_all', 'contacted'].indexOf(e.action) >= 0;
+  const canUndo = ['set', 'add', 'delete', 'restore', 'undo', 'mark_all', 'contacted', 'move_week', 'restore_week'].indexOf(e.action) >= 0;
   return h('div', { class: 'row' }, h('div', { class: 'main' },
     h('span', { class: 't' }, (e.by ? mgrName(e.by) : 'המערכת') + ' · ' + (VERBS[e.action] || e.action) + ' · ' + (TABLE_NAMES[e.table] || e.table)),
     h('span', { class: 's' }, rowLabel(e.table, e.row_id), fieldName && e.action !== 'add' ? ' · ' + fieldName : '', e.revived ? ' · השורה הוחזרה' : ''),
